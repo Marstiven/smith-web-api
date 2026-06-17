@@ -1,136 +1,107 @@
-﻿
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using InventoryAPI.Data;
-using InventoryAPI.Models;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
+using InventoryAPI.Services;
+using InventoryAPI.DTOs;
+using InventoryAPI.Models;
 
 namespace InventoryAPI.Controllers
 {
-    [EnableRateLimiting("login_policy")]
-    [Route("api/[controller]")]
     [ApiController]
+    [Route("api/[controller]")]
     [Authorize]
+    [EnableRateLimiting("login_policy")]
     public class UsersController : ControllerBase
     {
-        private readonly ApplicationDBContext _context;
+        private readonly IUserService _userService;
 
-        public UsersController(ApplicationDBContext context)
+        public UsersController(IUserService userService)
         {
-            _context = context;
+            _userService = userService;
+        }
+
+        [HttpGet("profile")]
+        public async Task<ActionResult> GetProfile()
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new { message = "Token inv�lido o sin identificación." });
+
+            int userId = int.Parse(userIdClaim);
+            var result = await _userService.GetProfile(userId);
+            return result;
+        }
+
+        [HttpPut("profile")]
+        public async Task<ActionResult> UpdateProfile([FromBody] UpdateProfileDto dto)
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new { message = "Token inv�lido o sesi�n expirada." });
+
+            int userId = int.Parse(userIdClaim);
+            var result = await _userService.UpdateProfile(userId, dto);
+            return result;
         }
 
         [HttpGet("me")]
-        public async Task<ActionResult> GetMyProfile()
+        public async Task<ActionResult> IsAuthenticated()
         {
-           
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
             if (string.IsNullOrEmpty(userIdClaim))
-            {
-                return Unauthorized(new { message = "Token inválido o sin identificación" });
-            }
+                return Unauthorized(new { message = "Token inv�lido o sin identificación" });
 
-            var user = await _context.Users
-                .Where(u => u.Id == int.Parse(userIdClaim))
-                .Select(u => new
-                {
-                    u.Username,
-                    u.Email,
-                    u.Role
-                })
-                .FirstOrDefaultAsync();
+            int userId = int.Parse(userIdClaim);
+            var result = await _userService.IsAuthenticated(userId);
+            return result;
+        }
 
-            if (user == null)
-            {
-                return NotFound(new { message = "Usuario no encontrado" });
-            }
-
-            return Ok(user);
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> PutUser(int id, [FromBody] User user)
+        {
+            var result = await _userService.PutUser(id, user);
+            return result;
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<User>>> GetUsers()
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult> GetUsers()
         {
-            return await _context.Users.ToListAsync();
+            var result = await _userService.GetUsers();
+            return result;
         }
 
-        // GET: api/Users/5
-        [HttpGet("{id}")]
-        public async Task<ActionResult<User>> GetUser(int id)
+        [HttpGet("{id:int}/admin")]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult> GetUserForAdmin(int id)
         {
-            var user = await _context.Users.FindAsync(id);
-
-            if (user == null)
-            {
-                return NotFound();
-            }
-
-            return user;
+            var result = await _userService.GetUserForAdmin(id);
+            return result;
         }
 
-
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutUser(int id, User user)
-        {
-            if (id != user.Id)
-            {
-                return BadRequest();
-            }
-
-            _context.Entry(user).State = EntityState.Modified;
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!UserExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
-
-            return NoContent();
-        }
-
-        // POST: api/Users
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<User>> PostUser(User user)
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult> PostUser([FromBody] User user)
         {
-            _context.Users.Add(user);
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction("GetUser", new { id = user.Id }, user);
+            var result = await _userService.PostUser(user);
+            return result;
         }
 
-        // DELETE: api/Users/5
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteUser(int id)
+        [HttpPut("put-status")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> PutStatus([FromBody] UpdateStatusDto dto)
         {
-            var user = await _context.Users.FindAsync(id);
-            if (user == null)
-            {
-                return NotFound();
-            }
-
-            _context.Users.Remove(user);
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            var result = await _userService.PutStatus(dto);
+            return result;
         }
 
-        private bool UserExists(int id)
+        [HttpPut("reset-password/{id:int}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ResetPasswordAdmin(int id, [FromBody] ResetPasswordDto dto)
         {
-            return _context.Users.Any(e => e.Id == id);
+            var result = await _userService.ResetPasswordAdmin(id, dto);
+            return result;
         }
     }
 }
