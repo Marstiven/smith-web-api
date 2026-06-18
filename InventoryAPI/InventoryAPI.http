@@ -1,0 +1,16 @@
+@InventoryAPI_HostAddress = http://localhost:5208
+
+GET {{InventoryAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+
+###
+
+POST {{InventoryAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+{
+  "name": "Teclado Mecánico",
+  "category": "Periféricos",
+  "price": 85.50,
+  "stock": 20
+}

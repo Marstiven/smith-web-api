@@ -1,4 +1,5 @@
 using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryAPI.Services
@@ -14,11 +15,13 @@ namespace InventoryAPI.Services
             decimal? maxPrice,
             string? sortBy,
             string? sortOrder);
-        Task<ActionResult<Product>> GetProduct(int id);
-        Task<IActionResult> PutProduct(int id, Product product);
-        Task<ActionResult<Product>> PostProduct(Product product);
+        Task<ActionResult<ProductResponseDto>> GetProduct(int id);
+        Task<IActionResult> PutProduct(int id, UpdateProductDto productDto);
+        Task<ActionResult<ProductResponseDto>> PostProduct(CreateProductDto productDto);
         Task<IActionResult> DeleteProduct(int id);
         Task<IActionResult> ToggleProduct(int id);
+        Task<IActionResult> AdjustStock(int id, AdjustStockDto dto, int userId);
+        Task<ActionResult<object>> GetStockMovements(int productId, int page, int pageSize);
         bool ProductExists(int id);
     }
 }

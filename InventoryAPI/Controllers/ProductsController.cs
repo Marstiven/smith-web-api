@@ -2,11 +2,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using InventoryAPI.Services;
-using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 
 namespace InventoryAPI.Controllers
 {
-    [EnableRateLimiting("login_policy")]
+    [EnableRateLimiting("api_policy")]
     [Authorize]
     [Route("api/[controller]")]
     [ApiController]
@@ -35,23 +35,23 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<Product>> GetProduct(int id)
+        public async Task<ActionResult<ProductResponseDto>> GetProduct(int id)
         {
             var result = await _productService.GetProduct(id);
             return result;
         }
 
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutProduct(int id, [FromBody] Product product)
+        [HttpPost]
+        public async Task<ActionResult<ProductResponseDto>> PostProduct([FromBody] CreateProductDto productDto)
         {
-            var result = await _productService.PutProduct(id, product);
+            var result = await _productService.PostProduct(productDto);
             return result;
         }
 
-        [HttpPost]
-        public async Task<ActionResult<Product>> PostProduct([FromBody] Product product)
+        [HttpPut("{id}")]
+        public async Task<IActionResult> PutProduct(int id, [FromBody] UpdateProductDto productDto)
         {
-            var result = await _productService.PostProduct(product);
+            var result = await _productService.PutProduct(id, productDto);
             return result;
         }
 
@@ -66,9 +66,29 @@ namespace InventoryAPI.Controllers
         public async Task<IActionResult> ToggleProduct(int id)
         {
             var result = await _productService.ToggleProduct(id);
-            if (result is NotFoundResult)
-                return NotFound();
-            return Ok(result);
+            return result;
+        }
+
+        [HttpPatch("{id}/stock")]
+        public async Task<IActionResult> AdjustStock(int id, [FromBody] AdjustStockDto dto)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new { message = "Sesi�n inv�lida." });
+
+            int userId = int.Parse(userIdClaim);
+            var result = await _productService.AdjustStock(id, dto, userId);
+            return result;
+        }
+
+        [HttpGet("{id}/stock-movements")]
+        public async Task<ActionResult<object>> GetStockMovements(
+            int id,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20)
+        {
+            var result = await _productService.GetStockMovements(id, page, pageSize);
+            return result;
         }
     }
 }

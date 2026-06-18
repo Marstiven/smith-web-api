@@ -10,7 +10,7 @@ using InventoryAPI.Models;
 
 namespace InventoryAPI.Controllers
 {
-    [EnableRateLimiting("login_policy")]
+    [EnableRateLimiting("api_policy")]
     [Authorize]
     [Route("api/[controller]")]
     [ApiController]

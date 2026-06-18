@@ -82,9 +82,9 @@ namespace InventoryAPI.Controllers
 
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult> PostUser([FromBody] User user)
+        public async Task<ActionResult> PostUser([FromBody] UserDto userDto)
         {
-            var result = await _userService.PostUser(user);
+            var result = await _userService.PostUser(userDto);
             return result;
         }
 

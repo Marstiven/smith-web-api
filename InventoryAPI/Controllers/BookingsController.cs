@@ -42,12 +42,12 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("day/{day}")]
-        public async Task<ActionResult<IEnumerable<Booking>>> GetBookingsByDay(int day)
+        public async Task<ActionResult<object>> GetBookingsByDay(int day, [FromQuery] int page = 1, [FromQuery] int pageSize = 50)
         {
             var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value!);
             bool isAdmin = User.IsInRole("Admin");
 
-            var result = await _bookingService.GetBookingsByDay(userId, isAdmin, day);
+            var result = await _bookingService.GetBookingsByDay(userId, isAdmin, day, page, pageSize);
             return result;
         }
 

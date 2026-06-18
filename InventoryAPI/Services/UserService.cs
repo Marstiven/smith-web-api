@@ -181,8 +181,34 @@ namespace InventoryAPI.Services
             return new OkObjectResult(user);
         }
 
-        public async Task<ActionResult> PostUser(User user)
+        public async Task<ActionResult> PostUser(UserDto userDto)
         {
+            if (string.IsNullOrWhiteSpace(userDto.Password))
+            {
+                return new BadRequestObjectResult(new { message = "La contraseña es obligatoria." });
+            }
+
+            if (await _context.Users.AnyAsync(u => u.Username == userDto.Username))
+                return new BadRequestObjectResult(new { message = "El nombre de usuario ya est� en uso." });
+
+            if (await _context.Users.AnyAsync(u => u.Email == userDto.Email))
+                return new BadRequestObjectResult(new { message = "El correo electr�nico ya est� registrado." });
+
+            var user = new User
+            {
+                Name = userDto.Name,
+                LastName = userDto.Lastname,
+                Address = userDto.Address,
+                Telefono = userDto.Telefono,
+                Email = userDto.Email,
+                Username = userDto.Username,
+                Role = userDto.Role ?? "Cliente",
+                Status = "Active",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            user.CreatePasswordHash(userDto.Password);
+
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
 

@@ -12,7 +12,7 @@ namespace InventoryAPI.Services
         Task<IActionResult> PutUser(int id, User user);
         Task<ActionResult> GetUsers();
         Task<ActionResult> GetUserForAdmin(int id);
-        Task<ActionResult> PostUser(User user);
+        Task<ActionResult> PostUser(UserDto userDto);
         Task<IActionResult> PutStatus(UpdateStatusDto dto);
         Task<IActionResult> ResetPasswordAdmin(int id, ResetPasswordDto dto);
     }

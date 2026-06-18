@@ -22,8 +22,8 @@ namespace InventoryAPI.Services
                 .Include(b => b.User)
                 .AsQueryable();
 
-            //if (!isAdmin)
-            //    query = query.Where(b => b.UserId == userId);
+            if (!isAdmin)
+                query = query.Where(b => b.UserId == userId);
 
             var totalCount = await query.CountAsync();
 
@@ -67,17 +67,34 @@ namespace InventoryAPI.Services
             return new OkObjectResult(availability);
         }
 
-        public async Task<ActionResult<IEnumerable<Booking>>> GetBookingsByDay(int userId, bool isAdmin, int day)
+        public async Task<ActionResult<object>> GetBookingsByDay(int userId, bool isAdmin, int day, int page = 1, int pageSize = 50)
         {
-            if (isAdmin)
-            {
-                return await _context.Bookings.Include(b => b.Service).ToListAsync();
-            }
-
-            return await _context.Bookings
-                .Where(b => b.UserId == userId)
+            var query = _context.Bookings
                 .Include(b => b.Service)
+                .Include(b => b.User)
+                .AsQueryable();
+
+            var targetDate = DateTime.Today.AddDays(day);
+            query = query.Where(b => b.AppointmentDate.Date == targetDate.Date);
+
+            if (!isAdmin)
+                query = query.Where(b => b.UserId == userId);
+
+            var totalCount = await query.CountAsync();
+
+            var bookings = await query
+                .OrderBy(b => b.AppointmentDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync();
+
+            return new OkObjectResult(new
+            {
+                data = bookings,
+                totalCount,
+                page,
+                pageSize
+            });
         }
 
         public async Task<ActionResult<Booking>> PostBooking(int userId, Booking booking)
