@@ -6,16 +6,19 @@ using InventoryAPI.Data;
 using InventoryAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace InventoryAPI.Services
 {
     public class SaleService : ISaleService
     {
         private readonly ApplicationDBContext _context;
+        private readonly ILogger<SaleService> _logger;
 
-        public SaleService(ApplicationDBContext context)
+        public SaleService(ApplicationDBContext context, ILogger<SaleService> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
         public async Task<ActionResult<object>> GetSales(
@@ -99,11 +102,14 @@ namespace InventoryAPI.Services
                 })
                 .ToListAsync();
 
+            _logger.LogInformation("Ventas obtenidas - Count: {Count}, Total: {Total}, Page: {Page}, PageSize: {PageSize}", sales.Count, total, page, pageSize);
             return new OkObjectResult(new { items = sales, total });
         }
 
         public async Task<ActionResult<Sale>> GetSale(int id)
         {
+            _logger.LogDebug("Obteniendo venta por ID: {SaleId}", id);
+
             var sale = await _context.Sales
                 .Include(s => s.Customer)
                 .Include(s => s.Cashier)
@@ -116,16 +122,21 @@ namespace InventoryAPI.Services
 
             if (sale == null)
             {
+                _logger.LogWarning("Venta no encontrada - ID: {SaleId}", id);
                 return new NotFoundObjectResult(new { message = "La venta no existe." });
             }
 
+            _logger.LogInformation("Venta obtenida - ID: {SaleId}, Invoice: {InvoiceNumber}, Total: {Total}", id, sale.InvoiceNumber, sale.TotalPayable);
             return new OkObjectResult(sale);
         }
 
         public async Task<ActionResult<Sale>> PostSale(Sale sale)
         {
+            _logger.LogInformation("Creando venta - Invoice: {InvoiceNumber}, CashierId: {CashierId}, DetailsCount: {DetailsCount}", sale.InvoiceNumber, sale.CashierId, sale.SaleDetails?.Count ?? 0);
+
             if (!ValidateSale(sale))
             {
+                _logger.LogWarning("Validación de venta fallida - Invoice: {InvoiceNumber}", sale.InvoiceNumber);
                 return new BadRequestObjectResult(new { message = "Datos de venta inválidos. Verifique los detalles, productos/servicios y cantidades." });
             }
 
@@ -178,6 +189,7 @@ else if (detail.ServiceId.HasValue)
             }
             catch
             {
+                _logger.LogError("Error creando venta - Invoice: {InvoiceNumber}, Error: {Error}", sale.InvoiceNumber, "Transaction rolled back");
                 await transaction.RollbackAsync();
                 throw;
             }
@@ -185,6 +197,7 @@ else if (detail.ServiceId.HasValue)
 
         public async Task<IActionResult> PutSale(int id, Sale sale)
         {
+            _logger.LogInformation("Actualizando venta - ID: {SaleId}, Status: {Status}", id, sale.Status);
             if (id != sale.Id)
             {
                 return new BadRequestObjectResult(new { message = "El ID de la venta no coincide." });
@@ -196,6 +209,7 @@ else if (detail.ServiceId.HasValue)
 
             if (existingSale == null)
             {
+                _logger.LogWarning("Intento de actualizar venta inexistente - ID: {SaleId}", id);
                 return new NotFoundObjectResult(new { message = "La venta no existe." });
             }
 
@@ -209,6 +223,7 @@ else if (detail.ServiceId.HasValue)
             try
             {
                 await _context.SaveChangesAsync();
+                _logger.LogInformation("Venta actualizada - ID: {SaleId}, Status: {Status}", id, sale.Status);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -224,6 +239,7 @@ else if (detail.ServiceId.HasValue)
 
         public async Task<IActionResult> DeleteSale(int id)
         {
+            _logger.LogInformation("Eliminando venta - ID: {SaleId}", id);
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
@@ -233,6 +249,7 @@ else if (detail.ServiceId.HasValue)
 
                 if (sale == null)
                 {
+                    _logger.LogWarning("Intento de eliminar venta inexistente - ID: {SaleId}", id);
                     return new NotFoundObjectResult(new { message = "No se puede eliminar una venta inexistente." });
                 }
 
@@ -266,9 +283,11 @@ else if (detail.ServiceId.HasValue)
 
         public async Task<IActionResult> UpdateSaleStatus(int id, string status)
         {
+            _logger.LogInformation("Actualizando estado de venta - ID: {SaleId}, NewStatus: {Status}", id, status);
             var validStatuses = new[] { "Pending", "Completed", "Cancelled", "Refunded" };
             if (!validStatuses.Contains(status))
             {
+                _logger.LogWarning("Estado inválido para venta - ID: {SaleId}, Status: {Status}", id, status);
                 return new BadRequestObjectResult(new { message = "Estado inválido. Valores permitidos: Pending, Completed, Cancelled, Refunded" });
             }
 
@@ -278,6 +297,7 @@ else if (detail.ServiceId.HasValue)
 
             if (sale == null)
             {
+                _logger.LogWarning("Intento de actualizar estado de venta inexistente - ID: {SaleId}", id);
                 return new NotFoundObjectResult(new { message = "La venta no existe." });
             }
 
@@ -318,11 +338,13 @@ else if (detail.ServiceId.HasValue)
             }
 
             await _context.SaveChangesAsync();
+            _logger.LogInformation("Estado de venta actualizado - ID: {SaleId}, Previous: {Previous}, New: {New}", id, previousStatus, status);
             return new OkObjectResult(new { message = $"Estado actualizado a {status}", sale });
         }
 
         public async Task<ActionResult<object>> GetSalesReport(DateTime? dateFrom, DateTime? dateTo)
         {
+            _logger.LogDebug("Generando reporte de ventas - DateFrom: {DateFrom}, DateTo: {DateTo}", dateFrom, dateTo);
             var query = _context.Sales.AsNoTracking().AsQueryable();
 
             if (dateFrom.HasValue)
@@ -338,6 +360,7 @@ else if (detail.ServiceId.HasValue)
             var byChannel = await query.GroupBy(s => s.SaleChannel).Select(g => new { Channel = g.Key, Count = g.Count() }).ToListAsync();
             var byPaymentMethod = await query.GroupBy(s => s.PaymentMethod).Select(g => new { Method = g.Key, Count = g.Count() }).ToListAsync();
 
+            _logger.LogInformation("Reporte de ventas generado - TotalSales: {TotalSales}, TotalRevenue: {TotalRevenue}", totalSales, totalRevenue);
             return new OkObjectResult(new
             {
                 totalSales,

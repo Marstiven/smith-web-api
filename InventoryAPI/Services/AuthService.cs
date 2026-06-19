@@ -3,6 +3,7 @@ using InventoryAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Logging;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -14,20 +15,30 @@ namespace InventoryAPI.Services
     {
         private readonly IConfiguration _config;
         private readonly ApplicationDBContext _context;
+        private readonly ILogger<AuthService> _logger;
 
-        public AuthService(IConfiguration config, ApplicationDBContext context)
+        public AuthService(IConfiguration config, ApplicationDBContext context, ILogger<AuthService> logger)
         {
             _config = config;
             _context = context;
+            _logger = logger;
         }
 
         public async Task<ActionResult> Register(UserDto data)
         {
+            _logger.LogInformation("Registrando usuario - Username: {Username}, Email: {Email}", data.Username, data.Email);
+
             if (await _context.Users.AnyAsync(u => u.Username == data.Username))
+            {
+                _logger.LogWarning("Intento de registro con username duplicado - Username: {Username}", data.Username);
                 return new BadRequestObjectResult(new { message = "El nombre de usuario ya est� en uso." });
+            }
 
             if (await _context.Users.AnyAsync(u => u.Email == data.Email))
+            {
+                _logger.LogWarning("Intento de registro con email duplicado - Email: {Email}", data.Email);
                 return new BadRequestObjectResult(new { message = "El correo electr�nico ya est� registrado." });
+            }
 
             User user = new User
             {
@@ -46,31 +57,43 @@ namespace InventoryAPI.Services
 
             string token = GenerateToken(user.Id, user.Username, user.Role);
 
+            _logger.LogInformation("Usuario registrado exitosamente - ID: {UserId}, Username: {Username}", user.Id, user.Username);
             return new OkObjectResult(new { message = "Usuario registrado exitosamente.", token });
         }
 
         public async Task<ActionResult> Login(LoginDto request)
         {
+            _logger.LogInformation("Intento de login - Username: {Username}", request.Username);
+
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
 
             if (user == null)
+            {
+                _logger.LogWarning("Login fallido - Usuario no encontrado: {Username}", request.Username);
                 return new UnauthorizedObjectResult(new { message = "Usuario no encontrado." });
+            }
 
             if (!VerifyPasswordHash(request.Password, user.PasswordHash, user.PasswordSalt))
             {
+                _logger.LogWarning("Login fallido - Contraseña incorrecta para: {Username}", request.Username);
                 return new UnauthorizedObjectResult(new { message = "Contrase�a incorrecta." });
             }
 
             if (user.Status == "Inactive")
+            {
+                _logger.LogWarning("Login fallido - Usuario inactivo: {Username}", request.Username);
                 return new ConflictObjectResult(new { message = "Usuario Inactivo!, contacta un Administrador" });
+            }
 
             string token = GenerateToken(user.Id, user.Username, user.Role);
 
+            _logger.LogInformation("Login exitoso - UserId: {UserId}, Username: {Username}, Role: {Role}", user.Id, user.Username, user.Role);
             return new OkObjectResult(new { message = "Login correcto.", token });
         }
 
         public Task<IActionResult> Logout()
         {
+            _logger.LogDebug("Logout solicitado");
             return Task.FromResult<IActionResult>(new OkObjectResult(new { message = "Sesi�n cerrada correctamente." }));
         }
 
