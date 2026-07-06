@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace InventoryAPI.Models
 {
@@ -28,12 +30,18 @@ namespace InventoryAPI.Models
         public string Telefono { get; set; } = string.Empty;
 
         [Required]
+        [JsonIgnore]
         public byte[] PasswordHash { get; set; } = Array.Empty<byte>();
 
         [Required]
+        [JsonIgnore]
         public byte[] PasswordSalt { get; set; } = Array.Empty<byte>();
 
-        public string Role { get; set; } = "Cliente";
+        public int RoleId { get; set; } = 3;
+
+        [ForeignKey("RoleId")]
+        [JsonIgnore]
+        public Role? Role { get; set; }
 
         public string Status { get; set; } = "Active";
 
@@ -41,10 +49,8 @@ namespace InventoryAPI.Models
 
         public DateTime? lastUpdated { get; set; }
 
-        public bool isAdmin()
-        {
-            return this.Role == "Admin";
-        }
+        [JsonIgnore] 
+        public bool IsAdmin => Role?.Name == "Admin";
 
         public void CreatePasswordHash(string password)
         {

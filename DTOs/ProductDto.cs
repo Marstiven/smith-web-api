@@ -60,9 +60,6 @@ namespace InventoryAPI.DTOs
         [Range(0, 100000, ErrorMessage = "El costo no puede ser negativo.")]
         public decimal? CostPrice { get; set; }
 
-        [Range(0, int.MaxValue, ErrorMessage = "El stock no puede ser negativo.")]
-        public int? Stock { get; set; }
-
         [Range(0, int.MaxValue, ErrorMessage = "El stock mínimo no puede ser negativo.")]
         public int? MinStock { get; set; }
 

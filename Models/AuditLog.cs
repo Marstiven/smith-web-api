@@ -29,6 +29,9 @@ namespace InventoryAPI.Models
         [StringLength(100)]
         public string UserEmail { get; set; } = string.Empty; 
 
+        [ForeignKey("UserId")]
+        public User? User { get; set; }
+
 
         public string? OldValues { get; set; } 
 

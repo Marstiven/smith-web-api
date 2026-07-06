@@ -5,7 +5,7 @@ namespace InventoryAPI.Data
 {
     public class ApplicationDBContext: DbContext
     {
-public DbSet<Product> Products { get; set; }
+        public DbSet<Product> Products { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Service> Services { get; set; }
         public DbSet<Booking> Bookings { get; set; }
@@ -15,6 +15,7 @@ public DbSet<Product> Products { get; set; }
         public DbSet<ProductCategory> ProductsCategories { get; set; }
         public DbSet<ServiceCategory> ServicesCategories { get; set; }
         public DbSet<Role> Roles { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
         public ApplicationDBContext(DbContextOptions<ApplicationDBContext> options):base(options) 
         {
 
@@ -26,6 +27,16 @@ public DbSet<Product> Products { get; set; }
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Email)
                 .IsUnique();
+
+            modelBuilder.Entity<User>()
+                .HasOne(u => u.Role)
+                .WithMany()
+                .HasForeignKey(u => u.RoleId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .IsRequired();
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.RoleId);
 
             modelBuilder.Entity<ProductCategory>(entity =>
             {
@@ -139,6 +150,31 @@ public DbSet<Product> Products { get; set; }
                     .HasForeignKey(e => e.ProductId)
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                entity.HasOne(e => e.User)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+            modelBuilder.Entity<AuditLog>(entity =>
+            {
+                entity.ToTable("AuditLogs");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.EntityName).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Action).IsRequired().HasMaxLength(20);
+                entity.Property(e => e.EntityId).IsRequired();
+                entity.Property(e => e.UserId).HasColumnName("id_user_operator");
+                entity.Property(e => e.UserEmail).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.OldValues);
+                entity.Property(e => e.NewValues);
+                entity.Property(e => e.IpAddress).HasMaxLength(255);
+                entity.Property(e => e.Timestamp).HasDefaultValueSql("GETUTCDATE()");
+
+                entity.HasIndex(e => e.EntityName);
+                entity.HasIndex(e => e.UserId);
+                entity.HasIndex(e => e.Timestamp);
 
                 entity.HasOne(e => e.User)
                     .WithMany()
