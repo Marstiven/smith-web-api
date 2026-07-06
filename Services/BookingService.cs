@@ -1,5 +1,6 @@
 using InventoryAPI.Data;
 using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -36,16 +37,16 @@ namespace InventoryAPI.Services
                 .OrderByDescending(b => b.AppointmentDate)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(b => new
+                .Select(b => new BookingListItemDto
                 {
-                    b.Id,
-                    b.UserId,
-                    b.ServiceId,
-                    b.AppointmentDate,
-                    b.Status,
-                    b.CreatedAt,
-                    Service = b.Service != null ? new { b.Service.Id, b.Service.Name } : null,
-                    User = b.User != null ? new { b.User.Id, b.User.Name, b.User.LastName, b.User.Email } : null
+                    Id = b.Id,
+                    AppointmentDate = b.AppointmentDate,
+                    Status = b.Status,
+                    ServiceName = b.Service != null ? b.Service.Name : string.Empty,
+                    PriceCharged = b.Service != null ? b.Service.Price : 0,
+                    DurationMinutes = b.Service != null ? b.Service.DurationMinutes : 0,
+                    CustomerName = b.User != null ? $"{b.User.Name} {b.User.LastName}" : string.Empty,
+                    EmployeeName = null
                 })
                 .ToListAsync();
 
@@ -108,13 +109,28 @@ namespace InventoryAPI.Services
             });
         }
 
-        public async Task<ActionResult<Booking>> PostBooking(int userId, Booking booking)
+        public async Task<ActionResult<BookingResponseDto>> PostBooking(int userId, CreateBookingDto bookingDto)
         {
-            _logger.LogInformation("Creando cita - UserId: {UserId}, ServiceId: {ServiceId}, AppointmentDate: {AppointmentDate}", userId, booking.ServiceId, booking.AppointmentDate);
+            _logger.LogInformation("Creando cita - UserId: {UserId}, ServiceId: {ServiceId}, AppointmentDate: {AppointmentDate}", userId, bookingDto.ServiceId, bookingDto.AppointmentDate);
 
-            booking.UserId = userId;
-            booking.Status = "Pending";
-            booking.CreatedAt = DateTime.UtcNow;
+            var service = await _context.Services.FindAsync(bookingDto.ServiceId);
+            if (service == null)
+            {
+                return new BadRequestObjectResult(new { message = "Servicio no encontrado." });
+            }
+
+            var booking = new Booking
+            {
+                UserId = userId,
+                ServiceId = bookingDto.ServiceId,
+                AppointmentDate = bookingDto.AppointmentDate,
+                Status = "Pending",
+                CreatedAt = DateTime.UtcNow,
+                ServiceNameSnapshot = service.Name,
+                PriceCharged = service.Price,
+                DurationMinutesSnapshot = service.DurationMinutes,
+                Notes = bookingDto.Notes
+            };
 
             _context.Bookings.Add(booking);
             await _context.SaveChangesAsync();
@@ -122,15 +138,38 @@ namespace InventoryAPI.Services
             await _context.Entry(booking).Reference(b => b.Service).LoadAsync();
 
             _logger.LogInformation("Cita creada - ID: {BookingId}, UserId: {UserId}, Status: {Status}", booking.Id, userId, booking.Status);
-            return new CreatedAtActionResult("GetBooking", "Bookings", new { id = booking.Id }, booking);
+
+            var response = new BookingResponseDto
+            {
+                Id = booking.Id,
+                UserId = booking.UserId,
+                ServiceId = booking.ServiceId,
+                AppointmentDate = booking.AppointmentDate,
+                Status = booking.Status,
+                ServiceNameSnapshot = booking.ServiceNameSnapshot,
+                PriceCharged = booking.PriceCharged,
+                DurationMinutesSnapshot = booking.DurationMinutesSnapshot,
+                Notes = booking.Notes,
+                CreatedAt = booking.CreatedAt,
+                Service = booking.Service != null ? new ServiceSummaryDto
+                {
+                    Id = booking.Service.Id,
+                    Name = booking.Service.Name,
+                    Price = booking.Service.Price,
+                    DurationMinutes = booking.Service.DurationMinutes
+                } : null
+            };
+
+            return new CreatedAtActionResult("GetBooking", "Bookings", new { id = booking.Id }, response);
         }
 
-        public async Task<ActionResult<Booking>> GetBooking(int id, int userId, bool isAdmin)
+        public async Task<ActionResult<BookingResponseDto>> GetBooking(int id, int userId, bool isAdmin)
         {
             _logger.LogDebug("Obteniendo cita - ID: {BookingId}, UserId: {UserId}, IsAdmin: {IsAdmin}", id, userId, isAdmin);
 
             var booking = await _context.Bookings
                 .Include(b => b.Service)
+                .Include(b => b.User)
                 .FirstOrDefaultAsync(b => b.Id == id);
 
             if (booking == null)
@@ -146,7 +185,37 @@ namespace InventoryAPI.Services
             }
 
             _logger.LogInformation("Cita obtenida - ID: {BookingId}", id);
-            return new OkObjectResult(booking);
+
+            var response = new BookingResponseDto
+            {
+                Id = booking.Id,
+                UserId = booking.UserId,
+                ServiceId = booking.ServiceId,
+                AppointmentDate = booking.AppointmentDate,
+                Status = booking.Status,
+                ServiceNameSnapshot = booking.ServiceNameSnapshot,
+                PriceCharged = booking.PriceCharged,
+                DurationMinutesSnapshot = booking.DurationMinutesSnapshot,
+                Notes = booking.Notes,
+                CreatedAt = booking.CreatedAt,
+                Service = booking.Service != null ? new ServiceSummaryDto
+                {
+                    Id = booking.Service.Id,
+                    Name = booking.Service.Name,
+                    Price = booking.Service.Price,
+                    DurationMinutes = booking.Service.DurationMinutes
+                } : null,
+                User = booking.User != null ? new UserSummaryDto
+                {
+                    Id = booking.User.Id,
+                    Name = booking.User.Name,
+                    LastName = booking.User.LastName,
+                    Username = booking.User.Username,
+                    Email = booking.User.Email
+                } : null
+            };
+
+            return new OkObjectResult(response);
         }
 
         public async Task<IActionResult> DeleteBooking(int id, int userId, bool isAdmin)

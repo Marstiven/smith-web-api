@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using InventoryAPI.Data;
 using InventoryAPI.Models;
 using InventoryAPI.Services;
+using InventoryAPI.DTOs;
 
 namespace InventoryAPI.Controllers
 {
@@ -23,7 +24,7 @@ namespace InventoryAPI.Controllers
 
         // GET: api/ServiceCategories
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ServiceCategory>>> GetServicesCategories()
+        public async Task<ActionResult<IEnumerable<ServiceCategoryResponseDto>>> GetServicesCategories()
         {
             var categories = await _service.GetServicesCategories();
             return Ok(categories);
@@ -31,7 +32,7 @@ namespace InventoryAPI.Controllers
 
         // GET: api/ServiceCategories/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<ServiceCategory>> GetServiceCategory(int id)
+        public async Task<ActionResult<ServiceCategoryResponseDto>> GetServiceCategory(int id)
         {
             var serviceCategory = await _service.GetServiceCategory(id);
 
@@ -40,14 +41,9 @@ namespace InventoryAPI.Controllers
 
         // PUT: api/ServiceCategories/5
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutServiceCategory(int id, ServiceCategory serviceCategory)
+        public async Task<IActionResult> PutServiceCategory(int id, UpdateServiceCategoryDto serviceCategoryDto)
         {
-            if (id != serviceCategory.Id_category)
-            {
-                return BadRequest();
-            }
-
-            var result = await _service.PutServiceCategory(id, serviceCategory);
+            var result = await _service.PutServiceCategory(id, serviceCategoryDto);
             if (result is NotFoundResult)
             {
                 return NotFound();
@@ -57,9 +53,9 @@ namespace InventoryAPI.Controllers
 
         // POST: api/ServiceCategories
         [HttpPost]
-        public async Task<ActionResult<ServiceCategory>> PostServiceCategory(ServiceCategory serviceCategory)
+        public async Task<ActionResult<ServiceCategoryResponseDto>> PostServiceCategory(CreateServiceCategoryDto serviceCategoryDto)
         {
-            var result = await _service.PostServiceCategory(serviceCategory);
+            var result = await _service.PostServiceCategory(serviceCategoryDto);
             if (result.Result is CreatedAtActionResult createdResult)
             {
                 return CreatedAtAction(nameof(GetServiceCategory), createdResult.RouteValues, createdResult.Value);

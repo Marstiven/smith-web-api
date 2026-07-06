@@ -21,6 +21,7 @@ namespace InventoryAPI.Services
         public async Task<ActionResult> GetProfile(int userId)
         {
             var userProfile = await _context.Users
+                .Include(u => u.Role)
                 .Where(u => u.Id == userId)
                 .Select(u => new
                 {
@@ -31,7 +32,8 @@ namespace InventoryAPI.Services
                     u.Email,
                     u.Telefono,
                     u.Address,
-                    u.Role,
+                    RoleId = u.RoleId,
+                    Role = u.Role!.Name,
                     u.Status,
                     u.CreatedAt
                 })
@@ -64,15 +66,16 @@ namespace InventoryAPI.Services
                 _logger.LogWarning("Teléfono duplicado al actualizar perfil - UserId: {UserId}, Telefono: {Telefono}", userId, dto.Telefono);
                 return new ConflictObjectResult(new { message = "El telefono ya esta registrado" });
             }
+            if (await _context.Users.AnyAsync(u => u.Email == dto.Email && u.Id != userId))
+                return new ConflictObjectResult("Email ya registrado");
 
             user.Name = dto.Name;
-            user.LastName = dto.Lastname;
+            user.LastName = dto.LastName;
             user.Telefono = dto.Telefono;
             user.Address = dto.Address;
+            user.Email = dto.Email;
             user.lastUpdated = DateTime.UtcNow;
-
-            _context.Entry(user).State = EntityState.Modified;
-
+           
             try
             {
                 await _context.SaveChangesAsync();
@@ -89,18 +92,22 @@ namespace InventoryAPI.Services
                 throw;
             }
 
-            var updatedProfile = new
+            await _context.Entry(user).Reference(u => u.Role).LoadAsync();
+
+            UserResponseDto updatedProfile = new UserResponseDto()
             {
-                id = user.Id,
-                name = user.Name,
-                lastname = user.LastName,
-                username = user.Username,
-                email = user.Email,
-                telefono = user.Telefono,
-                address = user.Address,
-                role = user.Role,
-                status = user.Status,
-                createdAt = user.CreatedAt
+                Id = user.Id,
+                Name = user.Name,
+                LastName = user.LastName,
+                Username = user.Username,
+                Email = user.Email,
+                Telefono = user.Telefono,
+                Address = user.Address,
+                RoleId = user.RoleId,
+                Role = user.Role?.Name ?? string.Empty,
+                Status = user.Status,
+                CreatedAt = user.CreatedAt,
+                LastUpdated = user.lastUpdated
             };
 
             return new OkObjectResult(updatedProfile);
@@ -111,12 +118,14 @@ namespace InventoryAPI.Services
             _logger.LogDebug("Verificando autenticación - UserId: {UserId}", userId);
 
             var user = await _context.Users
+                .Include(u => u.Role)
                 .Where(u => u.Id == userId)
                 .Select(u => new
                 {
                     u.Username,
                     u.Email,
-                    u.Role
+                    RoleId = u.RoleId,
+                    Role = u.Role!.Name
                 })
                 .FirstOrDefaultAsync();
 
@@ -129,16 +138,26 @@ namespace InventoryAPI.Services
             return new OkObjectResult(user);
         }
 
-        public async Task<IActionResult> PutUser(int id, User user)
+        public async Task<IActionResult> PutUser(int id, UpdateUserDto userDto)
         {
             _logger.LogInformation("Actualizando usuario (admin) - ID: {UserId}", id);
 
-            if (id != user.Id)
+            var user = await _context.Users.FindAsync(id);
+            if (user == null)
             {
-                _logger.LogWarning("ID mismatch al actualizar usuario - RequestID: {RequestId}, UserID: {UserId}", id, user.Id);
-                return new BadRequestObjectResult(new { message = "El identificador del usuario no coincide." });
+                _logger.LogWarning("Intento de actualizar usuario inexistente - ID: {UserId}", id);
+                return new NotFoundObjectResult(new { message = "El usuario no existe." });
             }
 
+            if (!string.IsNullOrWhiteSpace(userDto.Name)) user.Name = userDto.Name;
+            if (!string.IsNullOrWhiteSpace(userDto.LastName)) user.LastName = userDto.LastName;
+            if (!string.IsNullOrWhiteSpace(userDto.Address)) user.Address = userDto.Address;
+            if (!string.IsNullOrWhiteSpace(userDto.Telefono)) user.Telefono = userDto.Telefono;
+            if (!string.IsNullOrWhiteSpace(userDto.Email)) user.Email = userDto.Email;
+            if (userDto.RoleId.HasValue) user.RoleId = userDto.RoleId.Value;
+
+            user.lastUpdated = DateTime.UtcNow;
+            
             _context.Entry(user).State = EntityState.Modified;
 
             try
@@ -150,7 +169,7 @@ namespace InventoryAPI.Services
             {
                 if (!UserExists(id))
                 {
-                    return new NotFoundObjectResult(new { message = "El usuario a actualizar ya no existe." });
+                    return new NotFoundObjectResult(new { message = "El usuario ya no existe." });
                 }
                 throw;
             }
@@ -163,7 +182,8 @@ namespace InventoryAPI.Services
             _logger.LogDebug("Obteniendo lista de usuarios (no admins)");
 
             var users = await _context.Users
-                .Where(user => user.Role != "Admin")
+                .Include(u => u.Role)
+                .Where(user => user.RoleId != 1)  // Admin tiene Id = 1
                 .Select(u => new
                 {
                     u.Id,
@@ -171,7 +191,8 @@ namespace InventoryAPI.Services
                     u.LastName,
                     u.Username,
                     u.Email,
-                    u.Role,
+                    RoleId = u.RoleId,
+                    Role = u.Role!.Name,
                     u.Status,
                     u.CreatedAt
                 })
@@ -186,6 +207,7 @@ namespace InventoryAPI.Services
             _logger.LogDebug("Obteniendo usuario para admin - ID: {UserId}", id);
 
             var user = await _context.Users
+                .Include(u => u.Role)
                 .Where(u => u.Id == id)
                 .Select(u => new
                 {
@@ -194,7 +216,8 @@ namespace InventoryAPI.Services
                     u.LastName,
                     u.Username,
                     u.Email,
-                    u.Role,
+                    RoleId = u.RoleId,
+                    Role = u.Role!.Name,
                     u.Status
                 })
                 .FirstOrDefaultAsync();
@@ -208,9 +231,9 @@ namespace InventoryAPI.Services
             return new OkObjectResult(user);
         }
 
-        public async Task<ActionResult> PostUser(UserDto userDto)
+        public async Task<ActionResult> PostUser(CreateUserAdminDto userDto)
         {
-            _logger.LogInformation("Creando usuario (admin) - Username: {Username}, Email: {Email}, Role: {Role}", userDto.Username, userDto.Email, userDto.Role);
+            _logger.LogInformation("Creando usuario (admin) - Username: {Username}, Email: {Email}, RoleId: {RoleId}", userDto.Username, userDto.Email, userDto.RoleId);
 
             if (string.IsNullOrWhiteSpace(userDto.Password))
             {
@@ -230,15 +253,23 @@ namespace InventoryAPI.Services
                 return new BadRequestObjectResult(new { message = "El correo electr�nico ya est� registrado." });
             }
 
+            // Validar que el RoleId existe
+            var roleExists = await _context.Roles.AnyAsync(r => r.Id == userDto.RoleId);
+            if (!roleExists)
+            {
+                _logger.LogWarning("RoleId inv�lido al crear usuario - RoleId: {RoleId}", userDto.RoleId);
+                return new BadRequestObjectResult(new { message = "El rol especificado no existe." });
+            }
+
             var user = new User
             {
                 Name = userDto.Name,
-                LastName = userDto.Lastname,
+                LastName = userDto.LastName,
                 Address = userDto.Address,
                 Telefono = userDto.Telefono,
                 Email = userDto.Email,
                 Username = userDto.Username,
-                Role = userDto.Role ?? "Cliente",
+                RoleId = userDto.RoleId,
                 Status = "Active",
                 CreatedAt = DateTime.UtcNow
             };
@@ -248,7 +279,7 @@ namespace InventoryAPI.Services
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Usuario creado (admin) - ID: {UserId}, Username: {Username}", user.Id, user.Username);
+            _logger.LogInformation("Usuario creado (admin) - ID: {UserId}, Username: {Username}", user.Id, userDto.Username);
             return new CreatedAtActionResult(nameof(GetUserForAdmin), "Users", new { id = user.Id }, new { message = "Usuario creado con �xito." });
         }
 
@@ -267,6 +298,7 @@ namespace InventoryAPI.Services
             var previousStatus = user.Status;
             user.Status = dto.Status;
             _context.Entry(user).State = EntityState.Modified;
+            
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Estado de usuario cambiado - ID: {UserId}, Previous: {Previous}, New: {New}", dto.IdUser, previousStatus, dto.Status);
@@ -287,6 +319,7 @@ namespace InventoryAPI.Services
 
             user.CreatePasswordHash(dto.Password);
             _context.Entry(user).State = EntityState.Modified;
+            
             await _context.SaveChangesAsync();
 
             _logger.LogWarning("Contraseña restablecida (admin) - ID: {UserId}", id);

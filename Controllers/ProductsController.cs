@@ -44,7 +44,12 @@ namespace InventoryAPI.Controllers
         [HttpPost]
         public async Task<ActionResult<ProductResponseDto>> PostProduct([FromBody] CreateProductDto productDto)
         {
-            var result = await _productService.PostProduct(productDto);
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new { message = "Sesión inválida." });
+
+            int userId = int.Parse(userIdClaim);
+            var result = await _productService.PostProduct(productDto, userId);
             return result;
         }
 
@@ -88,6 +93,19 @@ namespace InventoryAPI.Controllers
             [FromQuery] int pageSize = 20)
         {
             var result = await _productService.GetStockMovements(id, page, pageSize);
+            return result;
+        }
+
+        [HttpPost("import")]
+        [RequestSizeLimit(20 * 1024 * 1024)]
+        public async Task<ActionResult<BatchImportResult>> ImportProducts(IFormFile file)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new { message = "Sesión inválida." });
+
+            int userId = int.Parse(userIdClaim);
+            var result = await _productService.ImportProducts(file, userId);
             return result;
         }
     }

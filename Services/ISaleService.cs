@@ -1,4 +1,4 @@
-using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryAPI.Services
@@ -14,11 +14,11 @@ namespace InventoryAPI.Services
             DateTime? dateTo,
             string? sortBy,
             string? sortOrder);
-        Task<ActionResult<Sale>> GetSale(int id);
-        Task<ActionResult<Sale>> PostSale(Sale sale);
-        Task<IActionResult> PutSale(int id, Sale sale);
-        Task<IActionResult> DeleteSale(int id);
-        Task<IActionResult> UpdateSaleStatus(int id, string status);
+        Task<ActionResult<SaleResponseDto>> GetSale(int id);
+        Task<ActionResult<SaleResponseDto>> PostSale(CreateSaleDto saleDto, int cashierId);
+        Task<IActionResult> PutSale(int id, UpdateSaleDto saleDto);
+        Task<IActionResult> DeleteSale(int id, int userId);
+        Task<IActionResult> UpdateSaleStatus(int id, string status, int userId);
         Task<ActionResult<object>> GetSalesReport(DateTime? dateFrom, DateTime? dateTo);
         bool SaleExists(int id);
     }

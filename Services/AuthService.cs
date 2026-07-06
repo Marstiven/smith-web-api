@@ -1,5 +1,6 @@
 using InventoryAPI.Data;
 using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -7,7 +8,6 @@ using Microsoft.Extensions.Logging;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using InventoryAPI.DTOs;
 
 namespace InventoryAPI.Services
 {
@@ -24,7 +24,7 @@ namespace InventoryAPI.Services
             _logger = logger;
         }
 
-        public async Task<ActionResult> Register(UserDto data)
+        public async Task<ActionResult> Register(CreateUserDto data)
         {
             _logger.LogInformation("Registrando usuario - Username: {Username}, Email: {Email}", data.Username, data.Email);
 
@@ -44,10 +44,11 @@ namespace InventoryAPI.Services
             {
                 Address = data.Address,
                 Email = data.Email,
-                LastName = data.Lastname,
+                LastName = data.LastName,
                 Name = data.Name,
                 Username = data.Username,
-                Telefono = data.Telefono
+                Telefono = data.Telefono,
+                RoleId = 3  // Customer por defecto
             };
 
             user.CreatePasswordHash(data.Password);
@@ -55,7 +56,7 @@ namespace InventoryAPI.Services
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
 
-            string token = GenerateToken(user.Id, user.Username, user.Role);
+            string token = GenerateToken(user.Id, user.Username, "Customer");
 
             _logger.LogInformation("Usuario registrado exitosamente - ID: {UserId}, Username: {Username}", user.Id, user.Username);
             return new OkObjectResult(new { message = "Usuario registrado exitosamente.", token });
@@ -63,9 +64,11 @@ namespace InventoryAPI.Services
 
         public async Task<ActionResult> Login(LoginDto request)
         {
-            _logger.LogInformation("Intento de login - Username: {Username}", request.Username);
+                _logger.LogInformation("Intento de login - Username: {Username}", request.Username);
 
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
+            var user = await _context.Users
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Username == request.Username);
 
             if (user == null)
             {
@@ -85,9 +88,9 @@ namespace InventoryAPI.Services
                 return new ConflictObjectResult(new { message = "Usuario Inactivo!, contacta un Administrador" });
             }
 
-            string token = GenerateToken(user.Id, user.Username, user.Role);
+            string token = GenerateToken(user.Id, user.Username, user.Role?.Name ?? "Customer");
 
-            _logger.LogInformation("Login exitoso - UserId: {UserId}, Username: {Username}, Role: {Role}", user.Id, user.Username, user.Role);
+            _logger.LogInformation("Login exitoso - UserId: {UserId}, Username: {Username}, Role: {Role}", user.Id, user.Username, user.Role?.Name);
             return new OkObjectResult(new { message = "Login correcto.", token });
         }
 

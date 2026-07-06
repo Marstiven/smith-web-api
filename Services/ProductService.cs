@@ -8,6 +8,8 @@ using InventoryAPI.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Http;
+using System.Globalization;
 
 namespace InventoryAPI.Services
 {
@@ -15,11 +17,13 @@ namespace InventoryAPI.Services
     {
         private readonly ApplicationDBContext _context;
         private readonly ILogger<ProductService> _logger;
+        private readonly IStockService _stockService;
 
-        public ProductService(ApplicationDBContext context, ILogger<ProductService> logger)
+        public ProductService(ApplicationDBContext context, ILogger<ProductService> logger, IStockService stockService)
         {
             _context = context;
             _logger = logger;
+            _stockService = stockService;
         }
 
         public async Task<ActionResult<object>> GetProducts(
@@ -140,7 +144,7 @@ namespace InventoryAPI.Services
             return new OkObjectResult(response);
         }
 
-        public async Task<ActionResult<ProductResponseDto>> PostProduct(CreateProductDto productDto)
+        public async Task<ActionResult<ProductResponseDto>> PostProduct(CreateProductDto productDto, int userId)
         {
             _logger.LogInformation("Creando producto - Code: {Code}, Name: {Name}, CategoryId: {CategoryId}", productDto.Code, productDto.Name, productDto.ProductCategoryId);
 
@@ -174,6 +178,11 @@ namespace InventoryAPI.Services
 
             _context.Products.Add(product);
             await _context.SaveChangesAsync();
+
+            if (productDto.Stock > 0)
+            {
+                await _stockService.AddStockAsync(product.Id, productDto.Stock, "Initial stock", "ProductCreation", product.Id, userId);
+            }
 
             await _context.Entry(product).Reference(p => p.Category).LoadAsync();
 
@@ -274,14 +283,6 @@ namespace InventoryAPI.Services
                 changes.Add($"CostPrice: {productDto.CostPrice.Value}");
             }
 
-            if (productDto.Stock.HasValue)
-            {
-                if (productDto.Stock.Value < 0)
-                    return new BadRequestObjectResult(new { message = "El stock no puede ser negativo." });
-                product.Stock = productDto.Stock.Value;
-                changes.Add($"Stock: {productDto.Stock.Value}");
-            }
-
             if (productDto.MinStock.HasValue)
             {
                 if (productDto.MinStock.Value < 0)
@@ -379,53 +380,38 @@ namespace InventoryAPI.Services
                 return new NotFoundObjectResult(new { message = "Producto no encontrado." });
             }
 
-            var previousStock = product.Stock;
-            var newStock = previousStock + dto.Quantity;
-
-            if (newStock < 0)
+            if (dto.Quantity == 0)
             {
-                _logger.LogWarning("Stock insuficiente - ProductID: {ProductId}, CurrentStock: {CurrentStock}, Requested: {Requested}", id, previousStock, Math.Abs(dto.Quantity));
-                return new BadRequestObjectResult(new { message = $"Stock insuficiente. Stock actual: {previousStock}, intentando reducir: {Math.Abs(dto.Quantity)}" });
+                return new BadRequestObjectResult(new { message = "La cantidad debe ser diferente de cero." });
             }
-
-            product.Stock = newStock;
-            product.lastUpdated = DateTime.UtcNow;
-
-            var movement = new StockMovement
-            {
-                ProductId = product.Id,
-                Type = dto.Quantity > 0 ? "In" : "Out",
-                Quantity = Math.Abs(dto.Quantity),
-                PreviousStock = previousStock,
-                NewStock = newStock,
-                Reason = dto.Reason,
-                ReferenceId = dto.ReferenceId,
-                ReferenceType = dto.ReferenceType,
-                UserId = userId,
-                CreatedAt = DateTime.UtcNow
-            };
-
-            _context.StockMovements.Add(movement);
 
             try
             {
-                await _context.SaveChangesAsync();
-                _logger.LogInformation("Stock ajustado - ProductID: {ProductId}, Code: {Code}, Previous: {Previous}, New: {New}, Type: {Type}", id, product.Code, previousStock, newStock, dto.Quantity > 0 ? "In" : "Out");
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!ProductExists(id))
+                if (dto.Quantity > 0)
                 {
-                    _logger.LogWarning("Conflicto de concurrencia - Producto ya no existe - ID: {ProductId}", id);
-                    return new NotFoundObjectResult(new { message = "El producto ya no existe." });
+                    await _stockService.AddStockAsync(id, dto.Quantity, dto.Reason, dto.ReferenceType, dto.ReferenceId, userId);
                 }
-                _logger.LogError("Error de concurrencia ajustando stock - ID: {ProductId}", id);
-                throw;
+                else
+                {
+                    await _stockService.RemoveStockAsync(id, Math.Abs(dto.Quantity), dto.Reason, dto.ReferenceType, dto.ReferenceId, userId);
+                }
             }
+            catch (KeyNotFoundException)
+            {
+                return new NotFoundObjectResult(new { message = "Producto no encontrado." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return new BadRequestObjectResult(new { message = ex.Message });
+            }
+
+            await _context.Entry(product).ReloadAsync();
+
+            _logger.LogInformation("Stock ajustado - ProductID: {ProductId}, Code: {Code}, NewStock: {NewStock}", id, product.Code, product.Stock);
 
             return new OkObjectResult(new
             {
-                message = $"Stock ajustado correctamente. Stock anterior: {previousStock}, Stock nuevo: {newStock}",
+                message = $"Stock ajustado correctamente. Stock nuevo: {product.Stock}",
                 product = new
                 {
                     product.Id,
@@ -485,6 +471,149 @@ namespace InventoryAPI.Services
 
             _logger.LogInformation("Movimientos de stock obtenidos - ProductID: {ProductId}, Count: {Count}, Total: {Total}", productId, movements.Count, total);
             return new OkObjectResult(new { items = movements, total });
+        }
+
+        public async Task<ActionResult<BatchImportResult>> ImportProducts(IFormFile file, int userId)
+        {
+            _logger.LogInformation("Importando productos desde archivo - FileName: {FileName}, Size: {Size}", file.FileName, file.Length);
+
+            if (file == null || file.Length == 0)
+                return new BadRequestObjectResult(new { message = "El archivo está vacío." });
+
+            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (ext != ".csv" && ext != ".xlsx")
+                return new BadRequestObjectResult(new { message = "Formato no soportado. Use .csv o .xlsx." });
+
+            var parser = new FileParserService();
+            List<Dictionary<string, string>> rows;
+
+            try
+            {
+                rows = parser.Parse(file);
+            }
+            catch (Exception ex)
+            {
+                return new BadRequestObjectResult(new { message = $"Error al leer el archivo: {ex.Message}" });
+            }
+
+            if (rows.Count == 0)
+                return new BadRequestObjectResult(new { message = "El archivo no contiene datos." });
+
+            var errors = new List<ImportError>();
+            var createdProducts = new List<Product>();
+            var categories = await _context.ProductsCategories.ToListAsync();
+            var existingCodes = (await _context.Products.Select(p => p.Code).ToListAsync()).ToHashSet();
+            const int batchSize = 50;
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                var rowNum = i + 2;
+
+                try
+                {
+                    var code = row.GetValueOrDefault("Code", string.Empty);
+                    if (string.IsNullOrWhiteSpace(code))
+                    {
+                        errors.Add(new ImportError { Row = rowNum, Message = "Code es obligatorio." });
+                        continue;
+                    }
+                    if (existingCodes.Contains(code))
+                    {
+                        errors.Add(new ImportError { Row = rowNum, Message = $"El código '{code}' ya existe." });
+                        continue;
+                    }
+
+                    var name = row.GetValueOrDefault("Name", string.Empty);
+                    if (string.IsNullOrWhiteSpace(name))
+                    {
+                        errors.Add(new ImportError { Row = rowNum, Message = "Name es obligatorio." });
+                        continue;
+                    }
+
+                    var categoryName = row.GetValueOrDefault("CategoryName", string.Empty);
+                    if (string.IsNullOrWhiteSpace(categoryName))
+                    {
+                        errors.Add(new ImportError { Row = rowNum, Message = "CategoryName es obligatorio." });
+                        continue;
+                    }
+                    var category = categories.FirstOrDefault(c => c.Name.Equals(categoryName, StringComparison.OrdinalIgnoreCase));
+                    if (category == null)
+                    {
+                        errors.Add(new ImportError { Row = rowNum, Message = $"Categoría '{categoryName}' no encontrada." });
+                        continue;
+                    }
+
+                    if (!decimal.TryParse(row.GetValueOrDefault("Price"), NumberStyles.Any, CultureInfo.InvariantCulture, out var price) || price <= 0)
+                    {
+                        errors.Add(new ImportError { Row = rowNum, Message = "Price debe ser un número mayor a 0." });
+                        continue;
+                    }
+
+                    if (!int.TryParse(row.GetValueOrDefault("Stock"), NumberStyles.Any, CultureInfo.InvariantCulture, out var stock) || stock < 0)
+                    {
+                        errors.Add(new ImportError { Row = rowNum, Message = "Stock debe ser un número entero >= 0." });
+                        continue;
+                    }
+
+                    decimal costPrice = 0;
+                    if (!string.IsNullOrWhiteSpace(row.GetValueOrDefault("CostPrice")))
+                    {
+                        decimal.TryParse(row.GetValueOrDefault("CostPrice"), NumberStyles.Any, CultureInfo.InvariantCulture, out costPrice);
+                    }
+
+                    int minStock = 3;
+                    if (!string.IsNullOrWhiteSpace(row.GetValueOrDefault("MinStock")))
+                    {
+                        int.TryParse(row.GetValueOrDefault("MinStock"), NumberStyles.Any, CultureInfo.InvariantCulture, out minStock);
+                    }
+
+                    var product = new Product
+                    {
+                        Code = code,
+                        Name = name,
+                        Description = row.GetValueOrDefault("Description"),
+                        ImageUrl = null,
+                        ProductCategoryId = category.Id_category,
+                        Price = price,
+                        CostPrice = costPrice,
+                        Stock = stock,
+                        MinStock = minStock,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    };
+
+                    _context.Products.Add(product);
+                    createdProducts.Add(product);
+                    existingCodes.Add(code);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(new ImportError { Row = rowNum, Message = $"Error inesperado: {ex.Message}" });
+                }
+
+                if ((i + 1) % batchSize == 0 || i == rows.Count - 1)
+                {
+                    await _context.SaveChangesAsync();
+
+                    foreach (var p in createdProducts)
+                    {
+                        await _stockService.AddStockAsync(p.Id, p.Stock, "Initial stock", "ProductCreation", p.Id, userId);
+                    }
+                    createdProducts.Clear();
+                }
+            }
+
+            _logger.LogInformation("Importación de productos completada - Total: {Total}, Created: {Created}, Failed: {Failed}", rows.Count, rows.Count - errors.Count, errors.Count);
+
+            return new OkObjectResult(new BatchImportResult
+            {
+                Total = rows.Count,
+                Created = rows.Count - errors.Count,
+                Failed = errors.Count,
+                Errors = errors,
+                EntityType = "Product"
+            });
         }
 
         public bool ProductExists(int id)

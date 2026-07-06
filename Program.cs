@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using System.Text;
+using InventoryAPI.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,7 +25,8 @@ builder.Host.UseSerilog((context, services, configuration) =>
 
 builder.WebHost.ConfigureKestrel(serverOptions =>
 {
-    serverOptions.Limits.MaxRequestBodySize = 512 * 1024;
+    serverOptions.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
+    serverOptions.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(5);
 });
 
 builder.Services.AddCors(options =>
@@ -48,7 +50,6 @@ builder.Services.AddDbContext<ApplicationDBContext>(options =>
 
 builder.Services.AddCustomHealthChecks(builder.Configuration);
 
-// Register Services
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<ISaleService, SaleService>();
@@ -57,6 +58,8 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IServicesService, ServicesService>();
 builder.Services.AddScoped<IServiceCategoriesService, ServiceCategoriesService>();
 builder.Services.AddScoped<IProductCategoriesService, ProductCategoriesService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IStockService, StockService>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -98,6 +101,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             }
         };
     });
+
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
@@ -142,5 +147,6 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapCustomHealthChecks();
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();

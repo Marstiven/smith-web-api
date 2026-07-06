@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using InventoryAPI.Services;
-using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 
 namespace InventoryAPI.Controllers
 {
@@ -52,19 +52,19 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpPost]
-        public async Task<ActionResult<Booking>> PostBooking(Booking booking)
+        public async Task<ActionResult<BookingResponseDto>> PostBooking([FromBody] CreateBookingDto bookingDto)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim)) return Unauthorized();
             
             int userId = int.Parse(userIdClaim);
 
-            var result = await _bookingService.PostBooking(userId, booking);
+            var result = await _bookingService.PostBooking(userId, bookingDto);
             return result;
         }
 
         [HttpGet("{id:int}")]
-        public async Task<ActionResult<Booking>> GetBooking(int id)
+        public async Task<ActionResult<BookingResponseDto>> GetBooking(int id)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim)) return Unauthorized();

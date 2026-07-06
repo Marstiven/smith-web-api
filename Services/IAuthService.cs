@@ -1,12 +1,11 @@
-using InventoryAPI.Models;
-using Microsoft.AspNetCore.Mvc;
 using InventoryAPI.DTOs;
+using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryAPI.Services
 {
     public interface IAuthService
     {
-        Task<ActionResult> Register(UserDto data);
+        Task<ActionResult> Register(CreateUserDto data);
         Task<ActionResult> Login(LoginDto request);
         Task<IActionResult> Logout();
         string GenerateToken(int userId, string username, string role);

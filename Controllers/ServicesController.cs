@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using InventoryAPI.Services;
-using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 
 namespace InventoryAPI.Controllers
 {
@@ -37,7 +37,7 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<Service>> GetService(int id)
+        public async Task<ActionResult<ServiceResponseDto>> GetService(int id)
         {
             var service = await _service.GetService(id);
             if (service == null)
@@ -45,11 +45,9 @@ namespace InventoryAPI.Controllers
             return service;
         }
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutService(int id, Service service)
+        public async Task<IActionResult> PutService(int id, UpdateServiceDto serviceDto)
         {
-            if (id != service.Id)
-                return BadRequest();
-            var result = await _service.PutService(id, service);
+            var result = await _service.PutService(id, serviceDto);
             if (result is NotFoundResult)
             {
                 return NotFound();
@@ -57,9 +55,9 @@ namespace InventoryAPI.Controllers
             return NoContent();
         }
         [HttpPost]
-        public async Task<ActionResult<Service>> PostService(Service service)
+        public async Task<ActionResult<ServiceResponseDto>> PostService(CreateServiceDto serviceDto)
         {
-            var result = await _service.PostService(service);
+            var result = await _service.PostService(serviceDto);
             if (result.Result is CreatedAtActionResult createdResult)
             {
                 return CreatedAtAction(nameof(GetService), createdResult.RouteValues, createdResult.Value);
@@ -85,6 +83,19 @@ namespace InventoryAPI.Controllers
                 return NotFound();
             }
             return NoContent();
+        }
+
+        [HttpPost("import")]
+        [RequestSizeLimit(20 * 1024 * 1024)]
+        public async Task<ActionResult<BatchImportResult>> ImportServices(IFormFile file)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new { message = "Sesión inválida." });
+
+            int userId = int.Parse(userIdClaim);
+            var result = await _service.ImportServices(file, userId);
+            return result;
         }
     }
 }

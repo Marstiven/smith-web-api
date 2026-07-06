@@ -17,11 +17,12 @@ namespace InventoryAPI.Services
             string? sortOrder);
         Task<ActionResult<ProductResponseDto>> GetProduct(int id);
         Task<IActionResult> PutProduct(int id, UpdateProductDto productDto);
-        Task<ActionResult<ProductResponseDto>> PostProduct(CreateProductDto productDto);
+        Task<ActionResult<ProductResponseDto>> PostProduct(CreateProductDto productDto, int userId);
         Task<IActionResult> DeleteProduct(int id);
         Task<IActionResult> ToggleProduct(int id);
         Task<IActionResult> AdjustStock(int id, AdjustStockDto dto, int userId);
         Task<ActionResult<object>> GetStockMovements(int productId, int page, int pageSize);
+        Task<ActionResult<BatchImportResult>> ImportProducts(IFormFile file, int userId);
         bool ProductExists(int id);
     }
 }

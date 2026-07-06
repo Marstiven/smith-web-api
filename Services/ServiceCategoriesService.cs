@@ -1,5 +1,6 @@
 using InventoryAPI.Data;
 using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,18 +18,35 @@ namespace InventoryAPI.Services
             _logger = logger;
         }
 
-        public async Task<IEnumerable<ServiceCategory>> GetServicesCategories()
+        public async Task<IEnumerable<ServiceCategoryResponseDto>> GetServicesCategories()
         {
             _logger.LogDebug("Obteniendo todas las categorías de servicios");
-            var categories = await _context.ServicesCategories.ToListAsync();
+            var categories = await _context.ServicesCategories
+                .Select(c => new ServiceCategoryResponseDto
+                {
+                    Id_category = c.Id_category,
+                    Name = c.Name,
+                    Description = c.Description,
+                    ServicesCount = _context.Services.Count(s => s.ServiceCategoryId == c.Id_category)
+                })
+                .ToListAsync();
             _logger.LogInformation("Categorías de servicios obtenidas - Count: {Count}", categories.Count);
             return categories;
         }
 
-        public async Task<ServiceCategory> GetServiceCategory(int id)
+        public async Task<ServiceCategoryResponseDto> GetServiceCategory(int id)
         {
             _logger.LogDebug("Obteniendo categoría de servicio por ID: {CategoryId}", id);
-            var category = await _context.ServicesCategories.FindAsync(id);
+            var category = await _context.ServicesCategories
+                .Where(c => c.Id_category == id)
+                .Select(c => new ServiceCategoryResponseDto
+                {
+                    Id_category = c.Id_category,
+                    Name = c.Name,
+                    Description = c.Description,
+                    ServicesCount = _context.Services.Count(s => s.ServiceCategoryId == c.Id_category)
+                })
+                .FirstOrDefaultAsync();
 
             if (category == null)
                 _logger.LogWarning("Categoría de servicio no encontrada - ID: {CategoryId}", id);
@@ -38,11 +56,19 @@ namespace InventoryAPI.Services
             return category;
         }
 
-        public async Task<IActionResult> PutServiceCategory(int id, ServiceCategory serviceCategory)
+        public async Task<IActionResult> PutServiceCategory(int id, UpdateServiceCategoryDto serviceCategoryDto)
         {
-            _logger.LogInformation("Actualizando categoría de servicio - ID: {CategoryId}, Name: {Name}", id, serviceCategory.Name);
+            _logger.LogInformation("Actualizando categoría de servicio - ID: {CategoryId}, Name: {Name}", id, serviceCategoryDto.Name);
 
-            _context.Entry(serviceCategory).State = EntityState.Modified;
+            var category = await _context.ServicesCategories.FindAsync(id);
+            if (category == null)
+            {
+                _logger.LogWarning("Categoría de servicio no encontrada - ID: {CategoryId}", id);
+                return new NotFoundResult();
+            }
+
+            if (!string.IsNullOrWhiteSpace(serviceCategoryDto.Name)) category.Name = serviceCategoryDto.Name;
+            if (!string.IsNullOrWhiteSpace(serviceCategoryDto.Description)) category.Description = serviceCategoryDto.Description;
 
             try
             {
@@ -63,15 +89,30 @@ namespace InventoryAPI.Services
             return new NoContentResult();
         }
 
-        public async Task<ActionResult<ServiceCategory>> PostServiceCategory(ServiceCategory serviceCategory)
+        public async Task<ActionResult<ServiceCategoryResponseDto>> PostServiceCategory(CreateServiceCategoryDto serviceCategoryDto)
         {
-            _logger.LogInformation("Creando categoría de servicio - Name: {Name}", serviceCategory.Name);
+            _logger.LogInformation("Creando categoría de servicio - Name: {Name}", serviceCategoryDto.Name);
 
-            _context.ServicesCategories.Add(serviceCategory);
+            var category = new ServiceCategory
+            {
+                Name = serviceCategoryDto.Name,
+                Description = serviceCategoryDto.Description
+            };
+
+            _context.ServicesCategories.Add(category);
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Categoría de servicio creada - ID: {CategoryId}, Name: {Name}", serviceCategory.Id_category, serviceCategory.Name);
-            return new CreatedAtActionResult("GetServiceCategory", "ServiceCategories", new { id = serviceCategory.Id_category }, serviceCategory);
+            _logger.LogInformation("Categoría de servicio creada - ID: {CategoryId}, Name: {Name}", category.Id_category, category.Name);
+
+            var response = new ServiceCategoryResponseDto
+            {
+                Id_category = category.Id_category,
+                Name = category.Name,
+                Description = category.Description,
+                ServicesCount = 0
+            };
+
+            return new CreatedAtActionResult("GetServiceCategory", "ServiceCategories", new { id = category.Id_category }, response);
         }
 
         public async Task<IActionResult> DeleteServiceCategory(int id)

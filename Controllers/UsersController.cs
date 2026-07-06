@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
-using InventoryAPI.Models;
+using System.Numerics;
 
 namespace InventoryAPI.Controllers
 {
@@ -58,9 +58,9 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpPut("{id:int}")]
-        public async Task<IActionResult> PutUser(int id, [FromBody] User user)
+        public async Task<IActionResult> PutUser(int id, [FromBody] UpdateUserDto userDto)
         {
-            var result = await _userService.PutUser(id, user);
+            var result = await _userService.PutUser(id, userDto);
             return result;
         }
 
@@ -72,17 +72,24 @@ namespace InventoryAPI.Controllers
             return result;
         }
 
-        [HttpGet("{id:int}/admin")]
+        [HttpGet("admin")]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult> GetUserForAdmin(int id)
+        public async Task<ActionResult> GetUserForAdmin()
         {
-            var result = await _userService.GetUserForAdmin(id);
+            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userIdString) || !int.TryParse(userIdString, out int userId))
+            {
+                return Unauthorized("El usuario no está autenticado o el ID es inválido.");
+            }
+
+            var result = await _userService.GetUserForAdmin(userId);
             return result;
         }
 
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult> PostUser([FromBody] UserDto userDto)
+        public async Task<ActionResult> PostUser([FromBody] CreateUserAdminDto userDto)
         {
             var result = await _userService.PostUser(userDto);
             return result;

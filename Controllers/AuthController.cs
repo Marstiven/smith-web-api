@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using InventoryAPI.Services;
-using InventoryAPI.Models;
+using InventoryAPI.DTOs;
 
 namespace InventoryAPI.Controllers
 {
@@ -18,7 +18,7 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpPost("register")]
-        public async Task<ActionResult> Register([FromBody] UserDto data)
+        public async Task<ActionResult> Register([FromBody] CreateUserDto data)
         {
             var result = await _authService.Register(data);
             if (result is OkObjectResult okResult)
