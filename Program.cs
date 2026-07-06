@@ -59,7 +59,8 @@ builder.Services.AddScoped<IServicesService, ServicesService>();
 builder.Services.AddScoped<IServiceCategoriesService, ServiceCategoriesService>();
 builder.Services.AddScoped<IProductCategoriesService, ProductCategoriesService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
-builder.Services.AddScoped<IStockService, StockService>();
+        builder.Services.AddScoped<IStockService, StockService>();
+builder.Services.AddScoped<ICartService, CartService>();
 
 builder.Services.AddRateLimiter(options =>
 {
