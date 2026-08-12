@@ -1,71 +1,32 @@
-# SmithStyleApp
+# Smith Style - Backend API
 
-Full-stack web application with ASP.NET Core 8 backend + React frontend.
+Este repositorio contiene exclusivamente el **Backend** (API RESTful) para la plataforma Smith Style. 
+Está construido utilizando **ASP.NET Core 8** y expone los servicios necesarios para la gestión de inventario, ventas, servicios, reservas y autenticación de usuarios.
 
-## Technology Stack
+## Repositorio Frontend
+El cliente web (Frontend) construido en React/Vite se encuentra en un repositorio separado:
+[smith-style-web](https://github.com/Marstiven/smith-style-web)
 
-### Backend
-- **.NET 8.0** - Target framework
-- **ASP.NET Core** - Web API
-- **HTTPS** - Enforced secure connections
+## Tecnologías Principales
+- **Framework:** .NET 8.0 / ASP.NET Core Web API
+- **Base de Datos:** SQL Server (Entity Framework Core)
+- **Autenticación:** JWT (JSON Web Tokens) con HttpOnly cookies
+- **Arquitectura:** Patrón N-Capas con Inyección de Dependencias, DTOs y Servicios.
 
-### Frontend
-- **Vite** - Build tool
-- **React 18** - UI framework
-- **TypeScript** - Type-safe JavaScript
-- **Tailwind CSS** - Utility-first CSS framework
+## Estructura del Proyecto
+- `Controllers/`: Puntos de entrada de la API HTTP.
+- `Models/`: Entidades de dominio de la base de datos.
+- `DTOs/`: Objetos de Transferencia de Datos para la comunicación con el cliente.
+- `Services/`: Lógica de negocio y reglas de la aplicación.
+- `Data/`: Configuración del `DbContext` de Entity Framework.
 
-## Architecture
-
-```
-SmithStyleApp/
-├── Backend/
-│   ├── SmithStyleApp.csproj
-│   ├── Program.cs              # Entry point & DI
-│   └── Models/                 # Domain models
-├── Frontend/                  # Vite + React + TS
-│   ├── src/
-│   ├── index.html
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── vite.config.ts
-│   └── tailwind.config.js
-└── wwwroot/                   # Static assets
-```
-
-## Getting Started
-
-### Backend
-```bash
-dotnet restore
-dotnet build
-dotnet run
-```
-
-### Frontend
-```bash
-cd SmithStyleApp
-npm install
-npm run dev
-```
-
-Access at `https://localhost:7000` (backend) or Vite dev server port.
-
-## API Configuration
-
-Backend API endpoint configured in `Program.cs:8`:
-```csharp
-client.BaseAddress = new Uri("https://localhost:7073/api/");
-```
-
-## Environment
-
-- Development: Exception handler enabled, HTTPS redirection active
-- Production: Exception handler at `/Error`, HSTS enabled
-
-## Key Patterns
-
-- **SPA + API** - Separate frontend and backend
-- **Proxy integration** - Vite proxy to backend API
-- **HttpClient** - Named client pattern for API calls
-- **Tailwind** - Utility-first styling with custom config
+## Cómo ejecutar localmente
+1. Restaurar paquetes:
+   ```bash
+   dotnet restore
+   ```
+2. Ejecutar la aplicación:
+   ```bash
+   dotnet run
+   ```
+La API se ejecutará en los puertos configurados (usualmente `https://localhost:7073` o `https://localhost:7000`).
