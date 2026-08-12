@@ -1,0 +1,1470 @@
+
+=========================================
+MODULO: Common (ApiResponseDto wrapper global)
+=========================================
+
+--- ApiResponseDto<T> (Salida - wrapper para TODAS las respuestas CRUD) ---
+public record ApiResponseDto<T>(
+    T? Data,
+    bool Success = true,
+    string Message = "",
+    List<string>? Errors = null
+);
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ApiResponseDto<T> {
+  data: T | null;
+  success: boolean;
+  message: string;
+  errors?: string[];
+}
+
+=========================================
+MODULO: Auth / Login
+=========================================
+
+--- LoginDto (Entrada) ---
+public class LoginDto
+{
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface LoginDto {
+  username: string;
+  password: string;
+}
+
+--- AuthResponseDto (Salida) ---
+public class AuthResponseDto
+{
+    public string Token { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface AuthResponseDto {
+  token: string;
+}
+
+--- ResetPasswordDto (Entrada) ---
+public class ResetPasswordDto
+{
+    public string Password { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ResetPasswordDto {
+  password: string;
+}
+
+=========================================
+MODULO: Usuarios
+=========================================
+
+--- CreateUserDto (Entrada - registro propio) ---
+public class CreateUserDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Telefono { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateUserDto {
+  name: string;
+  lastName: string;
+  address: string;
+  telefono: string;
+  email: string;
+  username: string;
+  password: string;
+}
+
+--- CreateUserAdminDto (Entrada - admin crea usuario) ---
+public class CreateUserAdminDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Telefono { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public int RoleId { get; set; } = 3;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateUserAdminDto {
+  name: string;
+  lastName: string;
+  address: string;
+  telefono: string;
+  email: string;
+  username: string;
+  password: string;
+  roleId: number;
+}
+
+--- UpdateUserDto (Entrada) ---
+public class UpdateUserDto
+{
+    public string? Name { get; set; }
+    public string? LastName { get; set; }
+    public string? Address { get; set; }
+    public string? Telefono { get; set; }
+    public string? Email { get; set; }
+    public int? RoleId { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateUserDto {
+  name?: string;
+  lastName?: string;
+  address?: string;
+  telefono?: string;
+  email?: string;
+  roleId?: number;
+}
+
+--- UpdateProfileDto (Entrada) ---
+public class UpdateProfileDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Telefono { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateProfileDto {
+  name: string;
+  lastName: string;
+  telefono: string;
+  address: string;
+  email: string;
+}
+
+--- UpdateStatusDto (Entrada) ---
+public class UpdateStatusDto
+{
+    public int IdUser { get; set; }
+    public string Status { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateStatusDto {
+  idUser: number;
+  status: string;
+}
+
+--- UserResponseDto (Salida) ---
+public class UserResponseDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Telefono { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public int RoleId { get; set; }
+    public string Role { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime? LastUpdated { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UserResponseDto {
+  id: number;
+  name: string;
+  lastName: string;
+  username: string;
+  email: string;
+  telefono: string;
+  address: string;
+  roleId: number;
+  role: string;
+  status: string;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+--- UserListItemDto (Salida - para listas) ---
+public class UserListItemDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public int RoleId { get; set; }
+    public string Role { get; set; } = string.Empty;
+    public string Telefono { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UserListItemDto {
+  id: number;
+  name: string;
+  lastName: string;
+  username: string;
+  email: string;
+  roleId: number;
+  role: string;
+  telefono: string;
+  address: string;
+  status: string;
+  createdAt: string;
+}
+
+=========================================
+MODULO: Productos y Categorías de Producto
+=========================================
+
+--- CreateProductCategoryDto (Entrada) ---
+public class CreateProductCategoryDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateProductCategoryDto {
+  name: string;
+  description?: string;
+}
+
+--- UpdateProductCategoryDto (Entrada) ---
+public class UpdateProductCategoryDto
+{
+    public string? Name { get; set; }
+    public string? Description { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateProductCategoryDto {
+  name?: string;
+  description?: string;
+}
+
+--- ProductCategoryResponseDto (Salida) ---
+public class ProductCategoryResponseDto
+{
+    public int Id_category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ProductCategoryResponseDto {
+  idCategory: number;
+  name: string;
+  description?: string;
+}
+
+--- ProductCategoryListItemDto (Salida - para listas) ---
+public class ProductCategoryListItemDto
+{
+    public int Id_category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int ProductsCount { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ProductCategoryListItemDto {
+  idCategory: number;
+  name: string;
+  description?: string;
+  productsCount: number;
+}
+
+--- CreateProductDto (Entrada) ---
+public class CreateProductDto
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ProductCategoryId { get; set; }
+    public decimal Price { get; set; }
+    public decimal CostPrice { get; set; } = 0;
+    public int Stock { get; set; }
+    public int MinStock { get; set; } = 3;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateProductDto {
+  code: string;
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  productCategoryId: number;
+  price: number;
+  costPrice: number;
+  stock: number;
+  minStock: number;
+}
+
+--- UpdateProductDto (Entrada) ---
+public class UpdateProductDto
+{
+    public string? Code { get; set; }
+    public string? Name { get; set; }
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public int? ProductCategoryId { get; set; }
+    public decimal? Price { get; set; }
+    public decimal? CostPrice { get; set; }
+    public int? MinStock { get; set; }
+    public bool? IsActive { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateProductDto {
+  code?: string;
+  name?: string;
+  description?: string;
+  imageUrl?: string;
+  productCategoryId?: number;
+  price?: number;
+  costPrice?: number;
+  minStock?: number;
+  isActive?: boolean;
+}
+
+--- AdjustStockDto (Entrada) ---
+public class AdjustStockDto
+{
+    public int Quantity { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public int? ReferenceId { get; set; }
+    public string? ReferenceType { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface AdjustStockDto {
+  quantity: number;
+  reason: string;
+  referenceId?: number;
+  referenceType?: string;
+}
+
+--- ProductResponseDto (Salida) ---
+public class ProductResponseDto
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ProductCategoryId { get; set; }
+    public ProductCategoryDto? Category { get; set; }
+    public decimal Price { get; set; }
+    public decimal CostPrice { get; set; }
+    public int Stock { get; set; }
+    public int MinStock { get; set; }
+    public bool IsActive { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? lastUpdated { get; set; }
+    public bool IsLowStock => Stock <= MinStock;
+    public bool IsOutOfStock => Stock == 0;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ProductResponseDto {
+  id: number;
+  code: string;
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  productCategoryId: number;
+  category?: ProductCategoryDto;
+  price: number;
+  costPrice: number;
+  stock: number;
+  minStock: number;
+  isActive: boolean;
+  createdAt: string;
+  lastUpdated?: string;
+  isLowStock: boolean;
+  isOutOfStock: boolean;
+}
+
+--- ProductCategoryDto (Salida - nested) ---
+public class ProductCategoryDto
+{
+    public int Id_category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ProductCategoryDto {
+  idCategory: number;
+  name: string;
+  description?: string;
+}
+
+--- ProductListItemDto (Salida - para listas) ---
+public class ProductListItemDto
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public decimal Price { get; set; }
+    public int Stock { get; set; }
+    public int MinStock { get; set; }
+    public bool IsActive { get; set; }
+    public ProductCategoryDto? Category { get; set; }
+    public bool IsLowStock => Stock <= MinStock;
+    public bool IsOutOfStock => Stock == 0;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ProductListItemDto {
+  id: number;
+  code: string;
+  name: string;
+  imageUrl?: string;
+  price: number;
+  stock: number;
+  minStock: number;
+  isActive: boolean;
+  category?: ProductCategoryDto;
+  isLowStock: boolean;
+  isOutOfStock: boolean;
+}
+
+--- StockMovementDto (Salida) ---
+public class StockMovementDto
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public string ProductCode { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public int PreviousStock { get; set; }
+    public int NewStock { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public int? ReferenceId { get; set; }
+    public string? ReferenceType { get; set; }
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface StockMovementDto {
+  id: number;
+  productId: number;
+  productCode: string;
+  productName: string;
+  type: string;
+  quantity: number;
+  previousStock: number;
+  newStock: number;
+  reason: string;
+  referenceId?: number;
+  referenceType?: string;
+  userId: number;
+  userName: string;
+  createdAt: string;
+}
+
+=========================================
+MODULO: Servicios y Categorías de Servicio
+=========================================
+
+--- CreateServiceCategoryDto (Entrada) ---
+public class CreateServiceCategoryDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateServiceCategoryDto {
+  name: string;
+  description?: string;
+}
+
+--- UpdateServiceCategoryDto (Entrada) ---
+public class UpdateServiceCategoryDto
+{
+    public string? Name { get; set; }
+    public string? Description { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateServiceCategoryDto {
+  name?: string;
+  description?: string;
+}
+
+--- ServiceCategoryResponseDto (Salida) ---
+public class ServiceCategoryResponseDto
+{
+    public int Id_category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int ServicesCount { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ServiceCategoryResponseDto {
+  idCategory: number;
+  name: string;
+  description?: string;
+  servicesCount: number;
+}
+
+--- CreateServiceDto (Entrada) ---
+public class CreateServiceDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ServiceCategoryId { get; set; }
+    public decimal Price { get; set; }
+    public decimal CostOfMaterials { get; set; } = 0;
+    public int DurationMinutes { get; set; }
+    public int MaxConcurrentClients { get; set; } = 1;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateServiceDto {
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  serviceCategoryId: number;
+  price: number;
+  costOfMaterials: number;
+  durationMinutes: number;
+  maxConcurrentClients: number;
+}
+
+--- UpdateServiceDto (Entrada) ---
+public class UpdateServiceDto
+{
+    public string? Name { get; set; }
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public int? ServiceCategoryId { get; set; }
+    public decimal? Price { get; set; }
+    public decimal? CostOfMaterials { get; set; }
+    public int? DurationMinutes { get; set; }
+    public int? MaxConcurrentClients { get; set; }
+    public bool? IsActive { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateServiceDto {
+  name?: string;
+  description?: string;
+  imageUrl?: string;
+  serviceCategoryId?: number;
+  price?: number;
+  costOfMaterials?: number;
+  durationMinutes?: number;
+  maxConcurrentClients?: number;
+  isActive?: boolean;
+}
+
+--- ServiceResponseDto (Salida) ---
+public class ServiceResponseDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ServiceCategoryId { get; set; }
+    public ServiceCategoryDto? Category { get; set; }
+    public decimal Price { get; set; }
+    public decimal CostOfMaterials { get; set; }
+    public int DurationMinutes { get; set; }
+    public int MaxConcurrentClients { get; set; }
+    public bool IsActive { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? LastUpdated { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ServiceResponseDto {
+  id: number;
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  serviceCategoryId: number;
+  category?: ServiceCategoryDto;
+  price: number;
+  costOfMaterials: number;
+  durationMinutes: number;
+  maxConcurrentClients: number;
+  isActive: boolean;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+--- ServiceListItemDto (Salida - para listas) ---
+public class ServiceListItemDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public decimal Price { get; set; }
+    public int DurationMinutes { get; set; }
+    public int MaxConcurrentClients { get; set; }
+    public bool IsActive { get; set; }
+    public ServiceCategoryDto? Category { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ServiceListItemDto {
+  id: number;
+  name: string;
+  imageUrl?: string;
+  price: number;
+  durationMinutes: number;
+  maxConcurrentClients: number;
+  isActive: boolean;
+  category?: ServiceCategoryDto;
+}
+
+--- ServiceCategoryDto (Salida - nested) ---
+public class ServiceCategoryDto
+{
+    public int Id_category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ServiceCategoryDto {
+  idCategory: number;
+  name: string;
+  description?: string;
+}
+
+=========================================
+MODULO: Citas / Bookings
+=========================================
+
+--- CreateBookingDto (Entrada) ---
+public class CreateBookingDto
+{
+    public int ServiceId { get; set; }
+    public DateTime AppointmentDate { get; set; }
+    public string? Notes { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateBookingDto {
+  serviceId: number;
+  appointmentDate: string;
+  notes?: string;
+}
+
+--- UpdateBookingDto (Entrada) ---
+public class UpdateBookingDto
+{
+    public int? ServiceId { get; set; }
+    public DateTime? AppointmentDate { get; set; }
+    public string? Status { get; set; }
+    public string? Notes { get; set; }
+    public int? EmployeeId { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateBookingDto {
+  serviceId?: number;
+  appointmentDate?: string;
+  status?: string;
+  notes?: string;
+  employeeId?: number;
+}
+
+--- BookingResponseDto (Salida) ---
+public class BookingResponseDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public UserSummaryDto? User { get; set; }
+    public int? EmployeeId { get; set; }
+    public UserSummaryDto? Employee { get; set; }
+    public int ServiceId { get; set; }
+    public ServiceSummaryDto? Service { get; set; }
+    public DateTime AppointmentDate { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string ServiceNameSnapshot { get; set; } = string.Empty;
+    public decimal PriceCharged { get; set; }
+    public int DurationMinutesSnapshot { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? LastUpdated { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface BookingResponseDto {
+  id: number;
+  userId: number;
+  user?: UserSummaryDto;
+  employeeId?: number;
+  employee?: UserSummaryDto;
+  serviceId: number;
+  service?: ServiceSummaryDto;
+  appointmentDate: string;
+  status: string;
+  serviceNameSnapshot: string;
+  priceCharged: number;
+  durationMinutesSnapshot: number;
+  notes?: string;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+--- BookingListItemDto (Salida - para listas) ---
+public class BookingListItemDto
+{
+    public int Id { get; set; }
+    public DateTime AppointmentDate { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string ServiceName { get; set; } = string.Empty;
+    public decimal PriceCharged { get; set; }
+    public int DurationMinutes { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
+    public string? EmployeeName { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface BookingListItemDto {
+  id: number;
+  appointmentDate: string;
+  status: string;
+  serviceName: string;
+  priceCharged: number;
+  durationMinutes: number;
+  customerName: string;
+  employeeName?: string;
+}
+
+--- UserSummaryDto (Salida - nested) ---
+public class UserSummaryDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UserSummaryDto {
+  id: number;
+  name: string;
+  lastName: string;
+  username: string;
+  email: string;
+}
+
+--- ServiceSummaryDto (Salida - nested) ---
+public class ServiceSummaryDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public int DurationMinutes { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ServiceSummaryDto {
+  id: number;
+  name: string;
+  price: number;
+  durationMinutes: number;
+}
+
+=========================================
+MODULO: Carrito
+=========================================
+
+--- AddToCartDto (Entrada) ---
+public class AddToCartDto
+{
+    public int ProductId { get; set; }
+    public int Quantity { get; set; } = 1;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface AddToCartDto {
+  productId: number;
+  quantity: number;
+}
+
+--- UpdateCartItemDto (Entrada) ---
+public class UpdateCartItemDto
+{
+    public int Quantity { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateCartItemDto {
+  quantity: number;
+}
+
+--- CartItemResponseDto (Salida) ---
+public class CartItemResponseDto
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public string ProductCode { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public string? ProductImage { get; set; }
+    public decimal UnitPrice { get; set; }
+    public int Quantity { get; set; }
+    public decimal Subtotal { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CartItemResponseDto {
+  id: number;
+  productId: number;
+  productCode: string;
+  productName: string;
+  productImage?: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+}
+
+--- CartResponseDto (Salida) ---
+public class CartResponseDto
+{
+    public List<CartItemResponseDto> Items { get; set; } = new();
+    public int ItemsCount { get; set; }
+    public decimal SubTotal { get; set; }
+    public decimal Total { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CartResponseDto {
+  items: CartItemResponseDto[];
+  itemsCount: number;
+  subTotal: number;
+  total: number;
+}
+
+=========================================
+MODULO: Ventas
+=========================================
+
+--- CreateSaleDetailDto (Entrada) ---
+public class CreateSaleDetailDto
+{
+    public int ProductId { get; set; }
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal Discount { get; set; } = 0;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateSaleDetailDto {
+  productId: number;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+}
+
+--- CreateSaleDto (Entrada) ---
+public class CreateSaleDto
+{
+    public List<CreateSaleDetailDto> Details { get; set; } = new();
+    public string PaymentMethod { get; set; } = "Cash";
+    public string SaleChannel { get; set; } = "POS";
+    public string? ShippingAddress { get; set; }
+    public string? ShippingCity { get; set; }
+    public string? TrackingNumber { get; set; }
+    public int? CustomerId { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CreateSaleDto {
+  details: CreateSaleDetailDto[];
+  paymentMethod: string;
+  saleChannel: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  trackingNumber?: string;
+  customerId?: number;
+}
+
+--- UpdateSaleDto (Entrada) ---
+public class UpdateSaleDto
+{
+    public string? PaymentMethod { get; set; }
+    public string? Status { get; set; }
+    public string? DeliveryStatus { get; set; }
+    public string? ShippingAddress { get; set; }
+    public string? ShippingCity { get; set; }
+    public string? TrackingNumber { get; set; }
+    public decimal? Discount { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateSaleDto {
+  paymentMethod?: string;
+  status?: string;
+  deliveryStatus?: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  trackingNumber?: string;
+  discount?: number;
+}
+
+--- UpdateSaleStatusDto (Entrada) ---
+public class UpdateSaleStatusDto
+{
+    public string Status { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface UpdateSaleStatusDto {
+  status: string;
+}
+
+--- SaleDetailResponseDto (Salida) ---
+public class SaleDetailResponseDto
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public string ProductCode { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal Discount { get; set; }
+    public decimal Total { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface SaleDetailResponseDto {
+  id: number;
+  productId: number;
+  productCode: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+  total: number;
+}
+
+--- SaleResponseDto (Salida) ---
+public class SaleResponseDto
+{
+    public int Id { get; set; }
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public int? CustomerId { get; set; }
+    public UserSummaryDto? Customer { get; set; }
+    public int CashierId { get; set; }
+    public UserSummaryDto? Cashier { get; set; }
+    public decimal SubTotal { get; set; }
+    public decimal Discount { get; set; }
+    public decimal TotalPayable { get; set; }
+    public string PaymentMethod { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string SaleChannel { get; set; } = string.Empty;
+    public string DeliveryStatus { get; set; } = string.Empty;
+    public string? ShippingAddress { get; set; }
+    public string? ShippingCity { get; set; }
+    public string? TrackingNumber { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public List<SaleDetailResponseDto> Details { get; set; } = new();
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface SaleResponseDto {
+  id: number;
+  invoiceNumber: string;
+  customerId?: number;
+  customer?: UserSummaryDto;
+  cashierId: number;
+  cashier?: UserSummaryDto;
+  subTotal: number;
+  discount: number;
+  totalPayable: number;
+  paymentMethod: string;
+  status: string;
+  saleChannel: string;
+  deliveryStatus: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  trackingNumber?: string;
+  createdAt: string;
+  details: SaleDetailResponseDto[];
+}
+
+--- SaleListItemDto (Salida - para listas) ---
+public class SaleListItemDto
+{
+    public int Id { get; set; }
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public string CashierName { get; set; } = string.Empty;
+    public decimal TotalPayable { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string PaymentMethod { get; set; } = string.Empty;
+    public string SaleChannel { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public int ItemsCount { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface SaleListItemDto {
+  id: number;
+  invoiceNumber: string;
+  customerName: string;
+  cashierName: string;
+  totalPayable: number;
+  status: string;
+  paymentMethod: string;
+  saleChannel: string;
+  createdAt: string;
+  itemsCount: number;
+}
+
+=========================================
+MODULO: Dashboard
+=========================================
+
+--- TechnicianStatsDto (Salida) ---
+public class TechnicianStatsDto
+{
+    public int TodayAppointmentsCount { get; set; }
+    public int PendingAppointmentsCount { get; set; }
+    public int ConfirmedAppointmentsCount { get; set; }
+    public int CompletedThisMonthCount { get; set; }
+    public int AssignedServicesCount { get; set; }
+    public int LowStockProductsCount { get; set; }
+    public int OutOfStockProductsCount { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface TechnicianStatsDto {
+  todayAppointmentsCount: number;
+  pendingAppointmentsCount: number;
+  confirmedAppointmentsCount: number;
+  completedThisMonthCount: number;
+  assignedServicesCount: number;
+  lowStockProductsCount: number;
+  outOfStockProductsCount: number;
+}
+
+--- TechnicianAppointmentDto (Salida) ---
+public class TechnicianAppointmentDto
+{
+    public int Id { get; set; }
+    public DateTime AppointmentDate { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public string CustomerPhone { get; set; } = string.Empty;
+    public string ServiceName { get; set; } = string.Empty;
+    public int ServiceDurationMinutes { get; set; }
+    public decimal PriceCharged { get; set; }
+    public string? Notes { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface TechnicianAppointmentDto {
+  id: number;
+  appointmentDate: string;
+  status: string;
+  customerName: string;
+  customerPhone: string;
+  serviceName: string;
+  serviceDurationMinutes: number;
+  priceCharged: number;
+  notes?: string;
+}
+
+--- ProductStockAlertDto (Salida) ---
+public class ProductStockAlertDto
+{
+    public int ProductId { get; set; }
+    public string ProductCode { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public int CurrentStock { get; set; }
+    public int MinStock { get; set; }
+    public bool IsLowStock { get; set; }
+    public bool IsOutOfStock { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ProductStockAlertDto {
+  productId: number;
+  productCode: string;
+  productName: string;
+  currentStock: number;
+  minStock: number;
+  isLowStock: boolean;
+  isOutOfStock: boolean;
+}
+
+--- TechnicianDashboardSummaryDto (Salida) ---
+public class TechnicianDashboardSummaryDto
+{
+    public TechnicianStatsDto Stats { get; set; } = new();
+    public List<TechnicianAppointmentDto> TodayAppointments { get; set; } = new();
+    public List<TechnicianAppointmentDto> UpcomingWeekAppointments { get; set; } = new();
+    public List<ProductStockAlertDto> StockAlerts { get; set; } = new();
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface TechnicianDashboardSummaryDto {
+  stats: TechnicianStatsDto;
+  todayAppointments: TechnicianAppointmentDto[];
+  upcomingWeekAppointments: TechnicianAppointmentDto[];
+  stockAlerts: ProductStockAlertDto[];
+}
+
+--- CustomerStatsDto (Salida) ---
+public class CustomerStatsDto
+{
+    public int UpcomingAppointmentsCount { get; set; }
+    public int TotalVisitsCount { get; set; }
+    public decimal TotalSpent { get; set; }
+    public string? FavoriteService { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CustomerStatsDto {
+  upcomingAppointmentsCount: number;
+  totalVisitsCount: number;
+  totalSpent: number;
+  favoriteService?: string;
+}
+
+--- CustomerBookingDto (Salida) ---
+public class CustomerBookingDto
+{
+    public int Id { get; set; }
+    public DateTime AppointmentDate { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string ServiceName { get; set; } = string.Empty;
+    public int ServiceDurationMinutes { get; set; }
+    public decimal PriceCharged { get; set; }
+    public string? EmployeeName { get; set; }
+    public string? Notes { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CustomerBookingDto {
+  id: number;
+  appointmentDate: string;
+  status: string;
+  serviceName: string;
+  serviceDurationMinutes: number;
+  priceCharged: number;
+  employeeName?: string;
+  notes?: string;
+}
+
+--- CustomerSaleDto (Salida) ---
+public class CustomerSaleDto
+{
+    public int Id { get; set; }
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public decimal TotalPayable { get; set; }
+    public string PaymentMethod { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string SaleChannel { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public int ItemsCount { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CustomerSaleDto {
+  id: number;
+  invoiceNumber: string;
+  totalPayable: number;
+  paymentMethod: string;
+  status: string;
+  saleChannel: string;
+  createdAt: string;
+  itemsCount: number;
+}
+
+--- FeaturedServiceDto (Salida) ---
+public class FeaturedServiceDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public decimal Price { get; set; }
+    public int DurationMinutes { get; set; }
+    public string? CategoryName { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface FeaturedServiceDto {
+  id: number;
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  price: number;
+  durationMinutes: number;
+  categoryName?: string;
+}
+
+--- CustomerDashboardSummaryDto (Salida) ---
+public class CustomerDashboardSummaryDto
+{
+    public CustomerStatsDto Stats { get; set; } = new();
+    public List<CustomerBookingDto> UpcomingBookings { get; set; } = new();
+    public List<CustomerSaleDto> RecentPurchases { get; set; } = new();
+    public List<FeaturedServiceDto> FeaturedServices { get; set; } = new();
+    public CustomerBookingDto? NextAppointment { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface CustomerDashboardSummaryDto {
+  stats: CustomerStatsDto;
+  upcomingBookings: CustomerBookingDto[];
+  recentPurchases: CustomerSaleDto[];
+  featuredServices: FeaturedServiceDto[];
+  nextAppointment?: CustomerBookingDto;
+}
+
+--- AdminDashboardStatsDto (Salida) ---
+public class AdminDashboardStatsDto
+{
+    public int TotalUsers { get; set; }
+    public int ActiveTechnicians { get; set; }
+    public int TotalProducts { get; set; }
+    public int LowStockProducts { get; set; }
+    public int OutOfStockProducts { get; set; }
+    public decimal MonthlyRevenue { get; set; }
+    public decimal RevenueChangePercent { get; set; }
+    public int PendingBookings { get; set; }
+    public int CompletedBookings { get; set; }
+    public int TotalServices { get; set; }
+    public int ActiveServices { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface AdminDashboardStatsDto {
+  totalUsers: number;
+  activeTechnicians: number;
+  totalProducts: number;
+  lowStockProducts: number;
+  outOfStockProducts: number;
+  monthlyRevenue: number;
+  revenueChangePercent: number;
+  pendingBookings: number;
+  completedBookings: number;
+  totalServices: number;
+  activeServices: number;
+}
+
+--- AdminRecentBookingDto (Salida) ---
+public class AdminRecentBookingDto
+{
+    public int Id { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
+    public string ServiceName { get; set; } = string.Empty;
+    public DateTime AppointmentDate { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface AdminRecentBookingDto {
+  id: number;
+  customerName: string;
+  serviceName: string;
+  appointmentDate: string;
+  status: string;
+  price: number;
+}
+
+--- AdminLowStockProductDto (Salida) ---
+public class AdminLowStockProductDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public int Stock { get; set; }
+    public int MinStock { get; set; }
+    public bool IsOutOfStock { get; set; }
+    public bool IsLowStock { get; set; }
+    public string? CategoryName { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface AdminLowStockProductDto {
+  id: number;
+  name: string;
+  code: string;
+  stock: number;
+  minStock: number;
+  isOutOfStock: boolean;
+  isLowStock: boolean;
+  categoryName?: string;
+}
+
+--- AdminDashboardSummaryDto (Salida) ---
+public class AdminDashboardSummaryDto
+{
+    public AdminDashboardStatsDto Stats { get; set; } = new();
+    public List<AdminRecentBookingDto> RecentBookings { get; set; } = new();
+    public List<AdminLowStockProductDto> LowStockProducts { get; set; } = new();
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface AdminDashboardSummaryDto {
+  stats: AdminDashboardStatsDto;
+  recentBookings: AdminRecentBookingDto[];
+  lowStockProducts: AdminLowStockProductDto[];
+}
+
+--- DashboardDateRange (Salida) ---
+public class DashboardDateRange
+{
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface DashboardDateRange {
+  startDate: string;
+  endDate: string;
+}
+
+--- ChartDataPoint (Salida) ---
+public class ChartDataPoint
+{
+    public string Label { get; set; } = string.Empty;
+    public decimal Value { get; set; }
+    public DateTime? Date { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ChartDataPoint {
+  label: string;
+  value: number;
+  date?: string;
+}
+
+=========================================
+MODULO: Importación
+=========================================
+
+--- BatchImportResult (Salida) ---
+public class BatchImportResult
+{
+    public int Total { get; set; }
+    public int Created { get; set; }
+    public int Failed { get; set; }
+    public List<ImportError> Errors { get; set; } = new();
+    public string EntityType { get; set; } = string.Empty;
+    public int BatchNumber { get; set; }
+    public int TotalBatches { get; set; }
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface BatchImportResult {
+  total: number;
+  created: number;
+  failed: number;
+  errors: ImportError[];
+  entityType: string;
+  batchNumber: number;
+  totalBatches: number;
+}
+
+--- ImportError (Salida) ---
+public class ImportError
+{
+    public int Row { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ImportError {
+  row: number;
+  message: string;
+}
+
+--- BatchImportRequest<T> (Entrada genérica) ---
+public class BatchImportRequest<T>
+{
+    public int BatchNumber { get; set; }
+    public int TotalBatches { get; set; }
+    public List<T> Items { get; set; } = new();
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface BatchImportRequest<T> {
+  batchNumber: number;
+  totalBatches: number;
+  items: T[];
+}
+
+--- ProductImportItem (Entrada) ---
+public class ProductImportItem
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string CategoryName { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public decimal CostPrice { get; set; }
+    public int Stock { get; set; }
+    public int MinStock { get; set; } = 3;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ProductImportItem {
+  code: string;
+  name: string;
+  description?: string;
+  categoryName: string;
+  price: number;
+  costPrice: number;
+  stock: number;
+  minStock: number;
+}
+
+--- ServiceImportItem (Entrada) ---
+public class ServiceImportItem
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string CategoryName { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public decimal CostOfMaterials { get; set; }
+    public int DurationMinutes { get; set; }
+    public int MaxConcurrentClients { get; set; } = 1;
+}
+
+-> EQUIVALENTE EN TYPESCRIPT SUGERIDO:
+export interface ServiceImportItem {
+  name: string;
+  description?: string;
+  categoryName: string;
+  price: number;
+  costOfMaterials: number;
+  durationMinutes: number;
+  maxConcurrentClients: number;
+}

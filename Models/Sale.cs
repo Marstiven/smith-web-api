@@ -69,6 +69,7 @@ namespace InventoryAPI.Models
         public string? TrackingNumber { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? lastUpdated { get; set; }
 
         public ICollection<SaleDetail> SaleDetails { get; set; } = new List<SaleDetail>();
     }

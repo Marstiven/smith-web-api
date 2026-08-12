@@ -1,3 +1,4 @@
+using InventoryAPI.Common;
 using InventoryAPI.Data;
 using InventoryAPI.DTOs;
 using InventoryAPI.Models;
@@ -86,7 +87,7 @@ namespace InventoryAPI.Services
             return new OkObjectResult(new { items, total });
         }
 
-        public async Task<ServiceResponseDto> GetService(int id)
+        public async Task<ActionResult<ApiResponseDto<ServiceResponseDto>>> GetService(int id)
         {
             _logger.LogDebug("Obteniendo servicio por ID: {ServiceId}", id);
             var service = await _context.Services
@@ -116,11 +117,17 @@ namespace InventoryAPI.Services
                 .FirstOrDefaultAsync();
 
             if (service == null)
+            {
                 _logger.LogWarning("Servicio no encontrado - ID: {ServiceId}", id);
-            else
-                _logger.LogInformation("Servicio obtenido - ID: {ServiceId}, Name: {Name}", id, service.Name);
-                       
-            return service;
+                return new NotFoundObjectResult(new ApiResponseDto<ServiceResponseDto>(
+                    Data: null, Success: false, Message: "Servicio no encontrado."
+                ));
+            }
+
+            _logger.LogInformation("Servicio obtenido - ID: {ServiceId}, Name: {Name}", id, service.Name);
+            return new OkObjectResult(new ApiResponseDto<ServiceResponseDto>(
+                Data: service, Message: ""
+            ));
         }
 
         public async Task<IActionResult> PutService(int id, UpdateServiceDto serviceDto)
@@ -131,7 +138,9 @@ namespace InventoryAPI.Services
             if (service == null)
             {
                 _logger.LogWarning("Servicio no encontrado - ID: {ServiceId}", id);
-                return new NotFoundResult();
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Servicio no encontrado."
+                ));
             }
 
             if (!string.IsNullOrWhiteSpace(serviceDto.Name)) service.Name = serviceDto.Name;
@@ -157,15 +166,36 @@ namespace InventoryAPI.Services
                 if (!ServiceExists(id))
                 {
                     _logger.LogWarning("Conflicto de concurrencia - Servicio ya no existe - ID: {ServiceId}", id);
-                    return new NotFoundResult();
+                    return new NotFoundObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "Servicio no encontrado."
+                    ));
                 }
                 _logger.LogError("Error de concurrencia actualizando servicio - ID: {ServiceId}", id);
                 throw;
             }
-            return new NoContentResult();
+
+            var response = new ServiceResponseDto
+            {
+                Id = service.Id,
+                Name = service.Name,
+                Description = service.Description,
+                ImageUrl = service.ImageUrl,
+                ServiceCategoryId = service.ServiceCategoryId,
+                Price = service.Price,
+                CostOfMaterials = service.CostOfMaterials,
+                DurationMinutes = service.DurationMinutes,
+                MaxConcurrentClients = service.MaxConcurrentClients,
+                IsActive = service.IsActive,
+                CreatedAt = service.CreatedAt,
+                LastUpdated = service.lastUpdated
+            };
+
+            return new OkObjectResult(new ApiResponseDto<ServiceResponseDto>(
+                Data: response, Message: "Servicio actualizado exitosamente."
+            ));
         }
 
-        public async Task<ActionResult<ServiceResponseDto>> PostService(CreateServiceDto serviceDto)
+        public async Task<ActionResult<ApiResponseDto<ServiceResponseDto>>> PostService(CreateServiceDto serviceDto)
         {
             _logger.LogInformation("Creando servicio - Name: {Name}, CategoryId: {CategoryId}", serviceDto.Name, serviceDto.ServiceCategoryId);
 
@@ -205,7 +235,11 @@ namespace InventoryAPI.Services
                 LastUpdated = service.lastUpdated
             };
 
-            return new CreatedAtActionResult("GetService", "Services", new { id = service.Id }, response);
+            return new CreatedAtActionResult(
+                "GetService", "Services",
+                new { id = service.Id },
+                new ApiResponseDto<ServiceResponseDto>(Data: response, Message: "Servicio creado exitosamente.")
+            );
         }
 
         public async Task<IActionResult> ToggleService(int id)
@@ -216,7 +250,9 @@ namespace InventoryAPI.Services
             if (service == null)
             {
                 _logger.LogWarning("Intento de toggle servicio inexistente - ID: {ServiceId}", id);
-                return new NotFoundResult();
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Servicio no encontrado."
+                ));
             }
 
             var previousState = service.IsActive;
@@ -225,7 +261,9 @@ namespace InventoryAPI.Services
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Servicio toggled - ID: {ServiceId}, Previous: {Previous}, New: {New}", id, previousState, service.IsActive);
-            return new OkObjectResult(new { message = "Estado cambiado", isActive = service.IsActive });
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: new { isActive = service.IsActive }, Message: "Estado cambiado exitosamente."
+            ));
         }
 
         public async Task<IActionResult> DeleteService(int id)
@@ -236,14 +274,18 @@ namespace InventoryAPI.Services
             if (service == null)
             {
                 _logger.LogWarning("Intento de eliminar servicio inexistente - ID: {ServiceId}", id);
-                return new NotFoundResult();
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Servicio no encontrado."
+                ));
             }
 
             _context.Services.Remove(service);
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Servicio eliminado - ID: {ServiceId}, Name: {Name}", id, service.Name);
-            return new NoContentResult();
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Servicio eliminado exitosamente."
+            ));
         }
 
         public async Task<ActionResult<BatchImportResult>> ImportServices(IFormFile file, int userId)

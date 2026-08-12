@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -44,6 +44,10 @@ namespace InventoryAPI.Models
 
         [StringLength(500)]
         public string? Notes { get; set; } 
+
+        [StringLength(500)]
+        public string? CancellationReason { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? lastUpdated { get; set; }
     }

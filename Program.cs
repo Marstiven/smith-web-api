@@ -97,7 +97,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             OnMessageReceived = context =>
             {
-                context.Token = context.Request.Cookies["X-Access-Token"];
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+                else
+                {
+                    context.Token = context.Request.Cookies["X-Access-Token"];
+                }
                 return Task.CompletedTask;
             }
         };
@@ -135,7 +144,7 @@ app.Use(async (context, next) =>
     context.Response.Headers.Append("X-Frame-Options", "DENY");
     context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
 
-    context.Response.Headers.Append("Content-Security-Policy", "default-src 'self'; connect-src 'self' http://localhost:5173 https://localhost:5173 http://localhost:5208 https://localhost:7073;");
+    context.Response.Headers.Append("Content-Security-Policy", "default-src 'self'; connect-src 'self' http://localhost:5173 https://localhost:5173 http://localhost:5208 https://localhost:7073 ws://localhost:5208 wss://localhost:5208 ws://localhost:5173 wss://localhost:5173;");
     await next();
 });
 

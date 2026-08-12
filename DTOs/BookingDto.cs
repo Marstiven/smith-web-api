@@ -13,6 +13,16 @@ namespace InventoryAPI.DTOs
 
         [StringLength(500, ErrorMessage = "Las notas no pueden exceder 500 caracteres.")]
         public string? Notes { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Debe seleccionar un técnico válido.")]
+        public int? EmployeeId { get; set; }
+    }
+
+    public class CancelBookingDto
+    {
+        [Required(ErrorMessage = "El motivo de cancelación es obligatorio.")]
+        [StringLength(500, ErrorMessage = "El motivo no puede exceder 500 caracteres.")]
+        public string Reason { get; set; } = string.Empty;
     }
 
     public class UpdateBookingDto
@@ -30,6 +40,9 @@ namespace InventoryAPI.DTOs
 
         [Range(1, int.MaxValue, ErrorMessage = "Debe seleccionar un empleado válido.")]
         public int? EmployeeId { get; set; }
+
+        [StringLength(500, ErrorMessage = "El motivo de cancelación no puede exceder 500 caracteres.")]
+        public string? CancellationReason { get; set; }
     }
 
     public class BookingResponseDto
@@ -47,6 +60,7 @@ namespace InventoryAPI.DTOs
         public decimal PriceCharged { get; set; }
         public int DurationMinutesSnapshot { get; set; }
         public string? Notes { get; set; }
+        public string? CancellationReason { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? LastUpdated { get; set; }
     }
@@ -60,7 +74,9 @@ namespace InventoryAPI.DTOs
         public decimal PriceCharged { get; set; }
         public int DurationMinutes { get; set; }
         public string CustomerName { get; set; } = string.Empty;
+        public int? EmployeeId { get; set; }
         public string? EmployeeName { get; set; }
+        public string? CancellationReason { get; set; }
     }
 
     public class UserSummaryDto

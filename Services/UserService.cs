@@ -1,3 +1,4 @@
+using InventoryAPI.Common;
 using InventoryAPI.Data;
 using InventoryAPI.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -18,38 +19,42 @@ namespace InventoryAPI.Services
             _logger = logger;
         }
 
-        public async Task<ActionResult> GetProfile(int userId)
+        public async Task<ActionResult<ApiResponseDto<UserResponseDto>>> GetProfile(int userId)
         {
             var userProfile = await _context.Users
                 .Include(u => u.Role)
                 .Where(u => u.Id == userId)
-                .Select(u => new
+                .Select(u => new UserResponseDto
                 {
-                    u.Id,
-                    u.Name,
-                    u.LastName,
-                    u.Username,
-                    u.Email,
-                    u.Telefono,
-                    u.Address,
+                    Id = u.Id,
+                    Name = u.Name,
+                    LastName = u.LastName,
+                    Username = u.Username,
+                    Email = u.Email,
+                    Telefono = u.Telefono,
+                    Address = u.Address,
                     RoleId = u.RoleId,
                     Role = u.Role!.Name,
-                    u.Status,
-                    u.CreatedAt
+                    Status = u.Status,
+                    CreatedAt = u.CreatedAt
                 })
                 .FirstOrDefaultAsync();
 
             if (userProfile == null)
             {
                 _logger.LogWarning("Perfil no encontrado - UserId: {UserId}", userId);
-                return new NotFoundObjectResult(new { message = "Usuario no encontrado." });
+                return new NotFoundObjectResult(new ApiResponseDto<UserResponseDto>(
+                    Data: null, Success: false, Message: "Usuario no encontrado."
+                ));
             }
 
             _logger.LogInformation("Perfil obtenido - UserId: {UserId}", userId);
-            return new OkObjectResult(userProfile);
+            return new OkObjectResult(new ApiResponseDto<UserResponseDto>(
+                Data: userProfile, Message: ""
+            ));
         }
 
-        public async Task<ActionResult> UpdateProfile(int userId, UpdateProfileDto dto)
+        public async Task<ActionResult<ApiResponseDto<UserResponseDto>>> UpdateProfile(int userId, UpdateProfileDto dto)
         {
             _logger.LogInformation("Actualizando perfil - UserId: {UserId}", userId);
 
@@ -58,16 +63,22 @@ namespace InventoryAPI.Services
             if (user == null)
             {
                 _logger.LogWarning("Intento de actualizar perfil inexistente - UserId: {UserId}", userId);
-                return new NotFoundObjectResult(new { message = "El usuario no existe en el sistema." });
+                return new NotFoundObjectResult(new ApiResponseDto<UserResponseDto>(
+                    Data: null, Success: false, Message: "El usuario no existe en el sistema."
+                ));
             }
 
             if (await _context.Users.AnyAsync(u => u.Telefono == dto.Telefono && u.Id != userId))
             {
                 _logger.LogWarning("Teléfono duplicado al actualizar perfil - UserId: {UserId}, Telefono: {Telefono}", userId, dto.Telefono);
-                return new ConflictObjectResult(new { message = "El telefono ya esta registrado" });
+                return new ConflictObjectResult(new ApiResponseDto<UserResponseDto>(
+                    Data: null, Success: false, Message: "El telefono ya esta registrado"
+                ));
             }
             if (await _context.Users.AnyAsync(u => u.Email == dto.Email && u.Id != userId))
-                return new ConflictObjectResult("Email ya registrado");
+                return new ConflictObjectResult(new ApiResponseDto<UserResponseDto>(
+                    Data: null, Success: false, Message: "Email ya registrado"
+                ));
 
             user.Name = dto.Name;
             user.LastName = dto.LastName;
@@ -86,7 +97,9 @@ namespace InventoryAPI.Services
                 if (!await _context.Users.AnyAsync(u => u.Id == userId))
                 {
                     _logger.LogWarning("Conflicto de concurrencia - Usuario ya no existe - UserId: {UserId}", userId);
-                    return new NotFoundObjectResult(new { message = "El usuario ya no existe en el sistema." });
+                    return new NotFoundObjectResult(new ApiResponseDto<UserResponseDto>(
+                        Data: null, Success: false, Message: "El usuario ya no existe en el sistema."
+                    ));
                 }
                 _logger.LogError("Error de concurrencia actualizando perfil - UserId: {UserId}", userId);
                 throw;
@@ -110,10 +123,12 @@ namespace InventoryAPI.Services
                 LastUpdated = user.lastUpdated
             };
 
-            return new OkObjectResult(updatedProfile);
+            return new OkObjectResult(new ApiResponseDto<UserResponseDto>(
+                Data: updatedProfile, Message: "Perfil actualizado exitosamente."
+            ));
         }
 
-        public async Task<ActionResult> IsAuthenticated(int userId)
+        public async Task<ActionResult<ApiResponseDto<object>>> IsAuthenticated(int userId)
         {
             _logger.LogDebug("Verificando autenticación - UserId: {UserId}", userId);
 
@@ -132,10 +147,14 @@ namespace InventoryAPI.Services
             if (user == null)
             {
                 _logger.LogWarning("Usuario no encontrado al verificar autenticación - UserId: {UserId}", userId);
-                return new NotFoundObjectResult(new { message = "Usuario no encontrado" });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Usuario no encontrado"
+                ));
             }
 
-            return new OkObjectResult(user);
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: user, Message: ""
+            ));
         }
 
         public async Task<IActionResult> PutUser(int id, UpdateUserDto userDto)
@@ -146,7 +165,9 @@ namespace InventoryAPI.Services
             if (user == null)
             {
                 _logger.LogWarning("Intento de actualizar usuario inexistente - ID: {UserId}", id);
-                return new NotFoundObjectResult(new { message = "El usuario no existe." });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El usuario no existe."
+                ));
             }
 
             if (!string.IsNullOrWhiteSpace(userDto.Name)) user.Name = userDto.Name;
@@ -169,12 +190,16 @@ namespace InventoryAPI.Services
             {
                 if (!UserExists(id))
                 {
-                    return new NotFoundObjectResult(new { message = "El usuario ya no existe." });
+                    return new NotFoundObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "El usuario ya no existe."
+                    ));
                 }
                 throw;
             }
 
-            return new NoContentResult();
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Usuario actualizado exitosamente."
+            ));
         }
 
         public async Task<ActionResult> GetUsers()
@@ -183,7 +208,7 @@ namespace InventoryAPI.Services
 
             var users = await _context.Users
                 .Include(u => u.Role)
-                .Where(user => user.RoleId != 1)  // Admin tiene Id = 1
+                .Where(user => user.RoleId != 1)
                 .Select(u => new
                 {
                     u.Id,
@@ -202,7 +227,7 @@ namespace InventoryAPI.Services
             return new OkObjectResult(users);
         }
 
-        public async Task<ActionResult> GetUserForAdmin(int id)
+        public async Task<ActionResult<ApiResponseDto<object>>> GetUserForAdmin(int id)
         {
             _logger.LogDebug("Obteniendo usuario para admin - ID: {UserId}", id);
 
@@ -225,40 +250,51 @@ namespace InventoryAPI.Services
             if (user == null)
             {
                 _logger.LogWarning("Usuario no encontrado para admin - ID: {UserId}", id);
-                return new NotFoundObjectResult(new { message = "Usuario no encontrado." });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Usuario no encontrado."
+                ));
             }
 
-            return new OkObjectResult(user);
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: user, Message: ""
+            ));
         }
 
-        public async Task<ActionResult> PostUser(CreateUserAdminDto userDto)
+        public async Task<ActionResult<ApiResponseDto<object>>> PostUser(CreateUserAdminDto userDto)
         {
             _logger.LogInformation("Creando usuario (admin) - Username: {Username}, Email: {Email}, RoleId: {RoleId}", userDto.Username, userDto.Email, userDto.RoleId);
 
             if (string.IsNullOrWhiteSpace(userDto.Password))
             {
                 _logger.LogWarning("Intento de crear usuario sin contraseña - Username: {Username}", userDto.Username);
-                return new BadRequestObjectResult(new { message = "La contraseña es obligatoria." });
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "La contraseña es obligatoria."
+                ));
             }
 
             if (await _context.Users.AnyAsync(u => u.Username == userDto.Username))
             {
                 _logger.LogWarning("Username duplicado al crear usuario - Username: {Username}", userDto.Username);
-                return new BadRequestObjectResult(new { message = "El nombre de usuario ya est� en uso." });
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El nombre de usuario ya está en uso."
+                ));
             }
 
             if (await _context.Users.AnyAsync(u => u.Email == userDto.Email))
             {
                 _logger.LogWarning("Email duplicado al crear usuario - Email: {Email}", userDto.Email);
-                return new BadRequestObjectResult(new { message = "El correo electr�nico ya est� registrado." });
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El correo electrónico ya está registrado."
+                ));
             }
 
-            // Validar que el RoleId existe
             var roleExists = await _context.Roles.AnyAsync(r => r.Id == userDto.RoleId);
             if (!roleExists)
             {
-                _logger.LogWarning("RoleId inv�lido al crear usuario - RoleId: {RoleId}", userDto.RoleId);
-                return new BadRequestObjectResult(new { message = "El rol especificado no existe." });
+                _logger.LogWarning("RoleId inválido al crear usuario - RoleId: {RoleId}", userDto.RoleId);
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El rol especificado no existe."
+                ));
             }
 
             var user = new User
@@ -280,7 +316,9 @@ namespace InventoryAPI.Services
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Usuario creado (admin) - ID: {UserId}, Username: {Username}", user.Id, userDto.Username);
-            return new CreatedAtActionResult(nameof(GetUserForAdmin), "Users", new { id = user.Id }, new { message = "Usuario creado con �xito." });
+            return new CreatedAtActionResult(nameof(GetUserForAdmin), "Users", new { id = user.Id },
+                new ApiResponseDto<object>(Data: null, Message: "Usuario creado con éxito.")
+            );
         }
 
         public async Task<IActionResult> PutStatus(UpdateStatusDto dto)
@@ -292,7 +330,9 @@ namespace InventoryAPI.Services
             if (user == null)
             {
                 _logger.LogWarning("Intento de cambiar estado de usuario inexistente - ID: {UserId}", dto.IdUser);
-                return new NotFoundObjectResult(new { message = "El usuario que deseas modificar no existe." });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El usuario que deseas modificar no existe."
+                ));
             }
 
             var previousStatus = user.Status;
@@ -302,7 +342,9 @@ namespace InventoryAPI.Services
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Estado de usuario cambiado - ID: {UserId}, Previous: {Previous}, New: {New}", dto.IdUser, previousStatus, dto.Status);
-            return new OkObjectResult(new { message = "Estado de usuario cambiado con �xito." });
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Estado de usuario cambiado con éxito."
+            ));
         }
 
         public async Task<IActionResult> ResetPasswordAdmin(int id, ResetPasswordDto dto)
@@ -314,7 +356,9 @@ namespace InventoryAPI.Services
             if (user == null)
             {
                 _logger.LogWarning("Intento de restablecer contraseña de usuario inexistente - ID: {UserId}", id);
-                return new NotFoundObjectResult(new { message = "El usuario que deseas modificar no existe." });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El usuario que deseas modificar no existe."
+                ));
             }
 
             user.CreatePasswordHash(dto.Password);
@@ -323,7 +367,9 @@ namespace InventoryAPI.Services
             await _context.SaveChangesAsync();
 
             _logger.LogWarning("Contraseña restablecida (admin) - ID: {UserId}", id);
-            return new OkObjectResult(new { message = "Contrase�a restablecida con �xito." });
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Contraseña restablecida con éxito."
+            ));
         }
 
         private bool UserExists(int id)

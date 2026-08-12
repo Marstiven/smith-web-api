@@ -2,13 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using InventoryAPI.Common;
 using InventoryAPI.Data;
 using InventoryAPI.Models;
 using InventoryAPI.DTOs;
+using InventoryAPI.Hubs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.SignalR;
 using System.Globalization;
 
 namespace InventoryAPI.Services
@@ -18,12 +21,14 @@ namespace InventoryAPI.Services
         private readonly ApplicationDBContext _context;
         private readonly ILogger<ProductService> _logger;
         private readonly IStockService _stockService;
+        private readonly IHubContext<NotificationHub> _hubContext;
 
-        public ProductService(ApplicationDBContext context, ILogger<ProductService> logger, IStockService stockService)
+        public ProductService(ApplicationDBContext context, ILogger<ProductService> logger, IStockService stockService, IHubContext<NotificationHub> hubContext)
         {
             _context = context;
             _logger = logger;
             _stockService = stockService;
+            _hubContext = hubContext;
         }
 
         public async Task<ActionResult<object>> GetProducts(
@@ -102,7 +107,7 @@ namespace InventoryAPI.Services
             return new OkObjectResult(new { items = products, total });
         }
 
-        public async Task<ActionResult<ProductResponseDto>> GetProduct(int id)
+        public async Task<ActionResult<ApiResponseDto<ProductResponseDto>>> GetProduct(int id)
         {
             _logger.LogDebug("Obteniendo producto por ID: {ProductId}", id);
 
@@ -114,7 +119,9 @@ namespace InventoryAPI.Services
             if (product == null)
             {
                 _logger.LogWarning("Producto no encontrado - ID: {ProductId}", id);
-                return new NotFoundObjectResult(new { message = "El producto no existe en el inventario." });
+                return new NotFoundObjectResult(new ApiResponseDto<ProductResponseDto>(
+                    Data: null, Success: false, Message: "El producto no existe en el inventario."
+                ));
             }
 
             var response = new ProductResponseDto
@@ -141,24 +148,30 @@ namespace InventoryAPI.Services
             };
 
             _logger.LogInformation("Producto obtenido - ID: {ProductId}, Code: {Code}, Name: {Name}", id, product.Code, product.Name);
-            return new OkObjectResult(response);
+            return new OkObjectResult(new ApiResponseDto<ProductResponseDto>(
+                Data: response, Message: ""
+            ));
         }
 
-        public async Task<ActionResult<ProductResponseDto>> PostProduct(CreateProductDto productDto, int userId)
+        public async Task<ActionResult<ApiResponseDto<ProductResponseDto>>> PostProduct(CreateProductDto productDto, int userId)
         {
             _logger.LogInformation("Creando producto - Code: {Code}, Name: {Name}, CategoryId: {CategoryId}", productDto.Code, productDto.Name, productDto.ProductCategoryId);
 
             if (await _context.Products.AnyAsync(p => p.Code == productDto.Code))
             {
                 _logger.LogWarning("Intento de crear producto con código duplicado - Code: {Code}", productDto.Code);
-                return new BadRequestObjectResult(new { message = "Ya existe un producto con este código." });
+                return new BadRequestObjectResult(new ApiResponseDto<ProductResponseDto>(
+                    Data: null, Success: false, Message: "Ya existe un producto con este código."
+                ));
             }
 
             var categoryExists = await _context.ProductsCategories.AnyAsync(c => c.Id_category == productDto.ProductCategoryId);
             if (!categoryExists)
             {
                 _logger.LogWarning("Categoría no existe para nuevo producto - CategoryId: {CategoryId}", productDto.ProductCategoryId);
-                return new BadRequestObjectResult(new { message = "La categoría seleccionada no existe." });
+                return new BadRequestObjectResult(new ApiResponseDto<ProductResponseDto>(
+                    Data: null, Success: false, Message: "La categoría seleccionada no existe."
+                ));
             }
 
             var product = new Product
@@ -210,7 +223,11 @@ namespace InventoryAPI.Services
             };
 
             _logger.LogInformation("Producto creado exitosamente - ID: {ProductId}, Code: {Code}", product.Id, product.Code);
-            return new CreatedAtActionResult(nameof(GetProduct), "Products", new { id = product.Id }, response);
+            return new CreatedAtActionResult(
+                nameof(GetProduct), "Products",
+                new { id = product.Id },
+                new ApiResponseDto<ProductResponseDto>(Data: response, Message: "Producto creado exitosamente.")
+            );
         }
 
         public async Task<IActionResult> PutProduct(int id, UpdateProductDto productDto)
@@ -221,8 +238,13 @@ namespace InventoryAPI.Services
             if (product == null)
             {
                 _logger.LogWarning("Intento de actualizar producto inexistente - ID: {ProductId}", id);
-                return new NotFoundObjectResult(new { message = "El producto no existe." });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El producto no existe."
+                ));
             }
+
+            var oldPrice = product.Price;
+            var oldIsActive = product.IsActive;
 
             var changes = new List<string>();
 
@@ -231,7 +253,9 @@ namespace InventoryAPI.Services
                 if (await _context.Products.AnyAsync(p => p.Code == productDto.Code))
                 {
                     _logger.LogWarning("Código duplicado al actualizar producto - ID: {ProductId}, Code: {Code}", id, productDto.Code);
-                    return new BadRequestObjectResult(new { message = "Ya existe un producto con este código." });
+                    return new BadRequestObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "Ya existe un producto con este código."
+                    ));
                 }
                 product.Code = productDto.Code;
                 changes.Add($"Code: {productDto.Code}");
@@ -261,7 +285,9 @@ namespace InventoryAPI.Services
                 if (!categoryExists)
                 {
                     _logger.LogWarning("Categoría no existe al actualizar producto - ID: {ProductId}, CategoryId: {CategoryId}", id, productDto.ProductCategoryId.Value);
-                    return new BadRequestObjectResult(new { message = "La categoría seleccionada no existe." });
+                    return new BadRequestObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "La categoría seleccionada no existe."
+                    ));
                 }
                 product.ProductCategoryId = productDto.ProductCategoryId.Value;
                 changes.Add($"CategoryId: {productDto.ProductCategoryId.Value}");
@@ -270,7 +296,9 @@ namespace InventoryAPI.Services
             if (productDto.Price.HasValue)
             {
                 if (productDto.Price.Value <= 0)
-                    return new BadRequestObjectResult(new { message = "El precio debe ser mayor a 0." });
+                    return new BadRequestObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "El precio debe ser mayor a 0."
+                    ));
                 product.Price = productDto.Price.Value;
                 changes.Add($"Price: {productDto.Price.Value}");
             }
@@ -278,7 +306,9 @@ namespace InventoryAPI.Services
             if (productDto.CostPrice.HasValue)
             {
                 if (productDto.CostPrice.Value < 0)
-                    return new BadRequestObjectResult(new { message = "El costo no puede ser negativo." });
+                    return new BadRequestObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "El costo no puede ser negativo."
+                    ));
                 product.CostPrice = productDto.CostPrice.Value;
                 changes.Add($"CostPrice: {productDto.CostPrice.Value}");
             }
@@ -286,7 +316,9 @@ namespace InventoryAPI.Services
             if (productDto.MinStock.HasValue)
             {
                 if (productDto.MinStock.Value < 0)
-                    return new BadRequestObjectResult(new { message = "El stock mínimo no puede ser negativo." });
+                    return new BadRequestObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "El stock mínimo no puede ser negativo."
+                    ));
                 product.MinStock = productDto.MinStock.Value;
                 changes.Add($"MinStock: {productDto.MinStock.Value}");
             }
@@ -306,19 +338,58 @@ namespace InventoryAPI.Services
             {
                 await _context.SaveChangesAsync();
                 _logger.LogInformation("Producto actualizado - ID: {ProductId}, Changes: {Changes}", id, string.Join(", ", changes));
+
+                var affectedUserIds = await _context.CartItems
+                    .Where(c => c.ProductId == id)
+                    .Select(c => c.UserId)
+                    .Distinct()
+                    .ToListAsync();
+
+                if (affectedUserIds.Count > 0)
+                {
+                    if (productDto.Price.HasValue && productDto.Price.Value != oldPrice)
+                    {
+                        await _hubContext.Clients.All.SendAsync("CartProductPriceChanged", new
+                        {
+                            productId = id,
+                            productName = product.Name,
+                            oldPrice = oldPrice,
+                            newPrice = product.Price,
+                            userIds = affectedUserIds
+                        });
+                    }
+
+                    if (oldIsActive && !product.IsActive)
+                    {
+                        await _hubContext.Clients.All.SendAsync("CartProductDisabled", new
+                        {
+                            productId = id,
+                            productName = product.Name,
+                            userIds = affectedUserIds
+                        });
+                    }
+                }
             }
             catch (DbUpdateConcurrencyException)
             {
                 if (!ProductExists(id))
                 {
                     _logger.LogWarning("Conflicto de concurrencia - Producto ya no existe - ID: {ProductId}", id);
-                    return new NotFoundObjectResult(new { message = "El producto que intenta actualizar ya no existe." });
+                    return new NotFoundObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "El producto que intenta actualizar ya no existe."
+                    ));
                 }
                 _logger.LogError("Error de concurrencia actualizando producto - ID: {ProductId}", id);
                 throw;
             }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al procesar actualización de producto o notificación SignalR {ProductId}", id);
+            }
 
-            return new NoContentResult();
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Producto actualizado exitosamente."
+            ));
         }
 
         public async Task<IActionResult> DeleteProduct(int id)
@@ -338,12 +409,45 @@ namespace InventoryAPI.Services
                 product.IsActive = false;
                 product.lastUpdated = DateTime.UtcNow;
                 await _context.SaveChangesAsync();
+
+                var affectedUserIds = await _context.CartItems
+                    .Where(c => c.ProductId == id)
+                    .Select(c => c.UserId)
+                    .Distinct()
+                    .ToListAsync();
+
+                if (affectedUserIds.Count > 0)
+                {
+                    await _hubContext.Clients.All.SendAsync("CartProductDisabled", new
+                    {
+                        productId = id,
+                        productName = product.Name,
+                        userIds = affectedUserIds
+                    });
+                }
+
                 _logger.LogWarning("Producto desactivado (tiene ventas asociadas) - ID: {ProductId}, Code: {Code}", id, product.Code);
                 return new OkObjectResult(new { message = "El producto tiene ventas asociadas. Se ha desactivado en lugar de eliminar." });
             }
 
+            var affectedUserIdsDel = await _context.CartItems
+                .Where(c => c.ProductId == id)
+                .Select(c => c.UserId)
+                .Distinct()
+                .ToListAsync();
+
             _context.Products.Remove(product);
             await _context.SaveChangesAsync();
+
+            if (affectedUserIdsDel.Count > 0)
+            {
+                await _hubContext.Clients.All.SendAsync("CartProductDisabled", new
+                {
+                    productId = id,
+                    productName = product.Name,
+                    userIds = affectedUserIdsDel
+                });
+            }
 
             _logger.LogInformation("Producto eliminado permanentemente - ID: {ProductId}, Code: {Code}", id, product.Code);
             return new NoContentResult();
@@ -365,6 +469,23 @@ namespace InventoryAPI.Services
             product.lastUpdated = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            var affectedUserIds = await _context.CartItems
+                .Where(c => c.ProductId == id)
+                .Select(c => c.UserId)
+                .Distinct()
+                .ToListAsync();
+
+            if (affectedUserIds.Count > 0 && previousState && !product.IsActive)
+            {
+                await _hubContext.Clients.All.SendAsync("CartProductDisabled", new
+                {
+                    productId = id,
+                    productName = product.Name,
+                    userIds = affectedUserIds
+                });
+            }
+
             _logger.LogInformation("Producto toggled - ID: {ProductId}, Code: {Code}, Previous: {Previous}, New: {New}", id, product.Code, previousState, product.IsActive);
             return new OkObjectResult(new { message = $"Producto {(product.IsActive ? "activado" : "desactivado")} correctamente.", isActive = product.IsActive });
         }

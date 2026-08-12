@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using InventoryAPI.Common;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
 
@@ -18,43 +19,33 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpPost("register")]
-        public async Task<ActionResult> Register([FromBody] CreateUserDto data)
+        public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> Register([FromBody] CreateUserDto data)
         {
             var result = await _authService.Register(data);
-            if (result is OkObjectResult okResult)
+            if (result.Result is OkObjectResult { Value: ApiResponseDto<AuthResponseDto> { Success: true } response })
             {
-                var response = okResult.Value;
-                var token = response.GetType().GetProperty("token")?.GetValue(response)?.ToString();
-                if (!string.IsNullOrEmpty(token))
-                {
-                    _authService.AppendAuthCookie(token, Response);
-                }
+                _authService.AppendAuthCookie(response.Data!.Token, Response);
             }
             return result;
         }
 
         [HttpPost("login")]
-        public async Task<ActionResult> Login([FromBody] LoginDto request)
+        public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> Login([FromBody] LoginDto request)
         {
             var result = await _authService.Login(request);
-            if (result is OkObjectResult okResult)
+            if (result.Result is OkObjectResult { Value: ApiResponseDto<AuthResponseDto> { Success: true } response })
             {
-                var response = okResult.Value;
-                var token = response.GetType().GetProperty("token")?.GetValue(response)?.ToString();
-                if (!string.IsNullOrEmpty(token))
-                {
-                    _authService.AppendAuthCookie(token, Response);
-                }
+                _authService.AppendAuthCookie(response.Data!.Token, Response);
             }
             return result;
         }
 
         [HttpPost("logout")]
         [Authorize] 
-        public IActionResult Logout()
+        public async Task<IActionResult> Logout()
         {
             _authService.RemoveAuthCookie(Response);
-            return _authService.Logout().Result;
+            return await _authService.Logout();
         }
     }
 }

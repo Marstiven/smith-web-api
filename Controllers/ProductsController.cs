@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
+using InventoryAPI.Common;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
 
@@ -35,18 +36,20 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<ProductResponseDto>> GetProduct(int id)
+        public async Task<ActionResult<ApiResponseDto<ProductResponseDto>>> GetProduct(int id)
         {
             var result = await _productService.GetProduct(id);
             return result;
         }
 
         [HttpPost]
-        public async Task<ActionResult<ProductResponseDto>> PostProduct([FromBody] CreateProductDto productDto)
+        public async Task<ActionResult<ApiResponseDto<ProductResponseDto>>> PostProduct([FromBody] CreateProductDto productDto)
         {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Sesión inválida." });
+                return Unauthorized(new ApiResponseDto<ProductResponseDto>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
 
             int userId = int.Parse(userIdClaim);
             var result = await _productService.PostProduct(productDto, userId);
@@ -79,7 +82,9 @@ namespace InventoryAPI.Controllers
         {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Sesi�n inv�lida." });
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
 
             int userId = int.Parse(userIdClaim);
             var result = await _productService.AdjustStock(id, dto, userId);
@@ -102,7 +107,9 @@ namespace InventoryAPI.Controllers
         {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Sesión inválida." });
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
 
             int userId = int.Parse(userIdClaim);
             var result = await _productService.ImportProducts(file, userId);

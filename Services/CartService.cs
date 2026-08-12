@@ -1,3 +1,4 @@
+using InventoryAPI.Common;
 using InventoryAPI.Data;
 using InventoryAPI.DTOs;
 using InventoryAPI.Models;
@@ -20,7 +21,7 @@ namespace InventoryAPI.Services
             _stockService = stockService;
         }
 
-        public async Task<ActionResult<CartResponseDto>> GetCart(int userId)
+        public async Task<ActionResult<ApiResponseDto<CartResponseDto>>> GetCart(int userId)
         {
             _logger.LogDebug("Obteniendo carrito - UserId: {UserId}", userId);
 
@@ -33,10 +34,12 @@ namespace InventoryAPI.Services
 
             var response = BuildCartResponse(items);
             _logger.LogInformation("Carrito obtenido - UserId: {UserId}, Items: {Count}", userId, response.ItemsCount);
-            return new OkObjectResult(response);
+            return new OkObjectResult(new ApiResponseDto<CartResponseDto>(
+                Data: response, Message: ""
+            ));
         }
 
-        public async Task<ActionResult<CartItemResponseDto>> AddToCart(int userId, AddToCartDto dto)
+        public async Task<ActionResult<ApiResponseDto<CartItemResponseDto>>> AddToCart(int userId, AddToCartDto dto)
         {
             _logger.LogInformation("Agregando al carrito - UserId: {UserId}, ProductId: {ProductId}, Quantity: {Quantity}",
                 userId, dto.ProductId, dto.Quantity);
@@ -47,13 +50,17 @@ namespace InventoryAPI.Services
             if (product == null)
             {
                 _logger.LogWarning("Producto no encontrado al agregar al carrito - ProductId: {ProductId}", dto.ProductId);
-                return new NotFoundObjectResult(new { message = "Producto no encontrado." });
+                return new NotFoundObjectResult(new ApiResponseDto<CartItemResponseDto>(
+                    Data: null, Success: false, Message: "Producto no encontrado."
+                ));
             }
 
             if (!product.IsActive)
             {
                 _logger.LogWarning("Producto inactivo al agregar al carrito - ProductId: {ProductId}", dto.ProductId);
-                return new BadRequestObjectResult(new { message = "El producto no está disponible." });
+                return new BadRequestObjectResult(new ApiResponseDto<CartItemResponseDto>(
+                    Data: null, Success: false, Message: "El producto no está disponible."
+                ));
             }
 
             var existingItem = await _context.CartItems
@@ -80,7 +87,9 @@ namespace InventoryAPI.Services
             await _context.Entry(existingItem).Reference(c => c.Product).LoadAsync();
 
             _logger.LogInformation("Producto agregado al carrito - UserId: {UserId}, ItemId: {ItemId}", userId, existingItem.Id);
-            return new OkObjectResult(BuildItemResponse(existingItem));
+            return new OkObjectResult(new ApiResponseDto<CartItemResponseDto>(
+                Data: BuildItemResponse(existingItem), Message: "Producto agregado al carrito."
+            ));
         }
 
         public async Task<IActionResult> UpdateQuantity(int userId, int itemId, UpdateCartItemDto dto)
@@ -93,14 +102,18 @@ namespace InventoryAPI.Services
             if (item == null)
             {
                 _logger.LogWarning("Item del carrito no encontrado - ItemId: {ItemId}", itemId);
-                return new NotFoundObjectResult(new { message = "Item del carrito no encontrado." });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Item del carrito no encontrado."
+                ));
             }
 
             item.Quantity = dto.Quantity;
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Cantidad actualizada - ItemId: {ItemId}, NewQuantity: {Quantity}", itemId, dto.Quantity);
-            return new NoContentResult();
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Cantidad actualizada."
+            ));
         }
 
         public async Task<IActionResult> RemoveItem(int userId, int itemId)
@@ -113,14 +126,18 @@ namespace InventoryAPI.Services
             if (item == null)
             {
                 _logger.LogWarning("Item del carrito no encontrado para eliminar - ItemId: {ItemId}", itemId);
-                return new NotFoundObjectResult(new { message = "Item del carrito no encontrado." });
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Item del carrito no encontrado."
+                ));
             }
 
             _context.CartItems.Remove(item);
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Item eliminado del carrito - ItemId: {ItemId}", itemId);
-            return new NoContentResult();
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Item eliminado del carrito."
+            ));
         }
 
         public async Task<IActionResult> ClearCart(int userId)
@@ -134,27 +151,33 @@ namespace InventoryAPI.Services
             if (!items.Any())
             {
                 _logger.LogDebug("Carrito ya vacío - UserId: {UserId}", userId);
-                return new NoContentResult();
+                return new OkObjectResult(new ApiResponseDto<object>(
+                    Data: null, Message: "El carrito ya está vacío."
+                ));
             }
 
             _context.CartItems.RemoveRange(items);
             await _context.SaveChangesAsync();
 
             _logger.LogInformation("Carrito limpiado - UserId: {UserId}, ItemsRemoved: {Count}", userId, items.Count);
-            return new NoContentResult();
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Carrito limpiado exitosamente."
+            ));
         }
 
-        public async Task<ActionResult<int>> GetCartCount(int userId)
+        public async Task<ActionResult<ApiResponseDto<int>>> GetCartCount(int userId)
         {
             var count = await _context.CartItems
                 .AsNoTracking()
                 .Where(c => c.UserId == userId)
                 .SumAsync(c => c.Quantity);
 
-            return new OkObjectResult(count);
+            return new OkObjectResult(new ApiResponseDto<int>(
+                Data: count, Message: ""
+            ));
         }
 
-        public async Task<ActionResult<SaleResponseDto>> Checkout(int userId, CreateSaleDto saleInfo)
+        public async Task<ActionResult<ApiResponseDto<SaleResponseDto>>> Checkout(int userId, CreateSaleDto saleInfo)
         {
             _logger.LogInformation("Procesando checkout - UserId: {UserId}", userId);
 
@@ -166,7 +189,9 @@ namespace InventoryAPI.Services
             if (!cartItems.Any())
             {
                 _logger.LogWarning("Checkout con carrito vacío - UserId: {UserId}", userId);
-                return new BadRequestObjectResult(new { message = "El carrito está vacío." });
+                return new BadRequestObjectResult(new ApiResponseDto<SaleResponseDto>(
+                    Data: null, Success: false, Message: "El carrito está vacío."
+                ));
             }
 
             using var transaction = await _context.Database.BeginTransactionAsync();
@@ -195,19 +220,25 @@ namespace InventoryAPI.Services
                     if (cartItem.Product == null)
                     {
                         await transaction.RollbackAsync();
-                        return new BadRequestObjectResult(new { message = $"Producto ID {cartItem.ProductId} no encontrado." });
+                        return new BadRequestObjectResult(new ApiResponseDto<SaleResponseDto>(
+                            Data: null, Success: false, Message: $"Producto ID {cartItem.ProductId} no encontrado."
+                        ));
                     }
 
                     if (!cartItem.Product.IsActive)
                     {
                         await transaction.RollbackAsync();
-                        return new BadRequestObjectResult(new { message = $"El producto '{cartItem.Product.Name}' no está disponible." });
+                        return new BadRequestObjectResult(new ApiResponseDto<SaleResponseDto>(
+                            Data: null, Success: false, Message: $"El producto '{cartItem.Product.Name}' no está disponible."
+                        ));
                     }
 
                     if (cartItem.Product.Stock < cartItem.Quantity)
                     {
                         await transaction.RollbackAsync();
-                        return new BadRequestObjectResult(new { message = $"Stock insuficiente para '{cartItem.Product.Name}'. Disponible: {cartItem.Product.Stock}" });
+                        return new BadRequestObjectResult(new ApiResponseDto<SaleResponseDto>(
+                            Data: null, Success: false, Message: $"Stock insuficiente para '{cartItem.Product.Name}'. Disponible: {cartItem.Product.Stock}"
+                        ));
                     }
 
                     var detail = new SaleDetail
@@ -243,7 +274,17 @@ namespace InventoryAPI.Services
                 _logger.LogInformation("Checkout completado - UserId: {UserId}, SaleId: {SaleId}, Items: {Count}",
                     userId, sale.Id, cartItems.Count);
 
-                return await GetSaleResponse(sale.Id);
+                var saleResponse = await BuildSaleResponse(sale.Id);
+                if (saleResponse == null)
+                {
+                    return new NotFoundObjectResult(new ApiResponseDto<SaleResponseDto>(
+                        Data: null, Success: false, Message: "La venta no existe."
+                    ));
+                }
+
+                return new OkObjectResult(new ApiResponseDto<SaleResponseDto>(
+                    Data: saleResponse, Message: "Compra realizada exitosamente."
+                ));
             }
             catch
             {
@@ -252,7 +293,7 @@ namespace InventoryAPI.Services
             }
         }
 
-        private async Task<ActionResult<SaleResponseDto>> GetSaleResponse(int saleId)
+        private async Task<SaleResponseDto?> BuildSaleResponse(int saleId)
         {
             var sale = await _context.Sales
                 .Include(s => s.Customer)
@@ -264,10 +305,9 @@ namespace InventoryAPI.Services
                 .AsNoTracking()
                 .FirstOrDefaultAsync(s => s.Id == saleId);
 
-            if (sale == null)
-                return new NotFoundObjectResult(new { message = "La venta no existe." });
+            if (sale == null) return null;
 
-            var response = new SaleResponseDto
+            return new SaleResponseDto
             {
                 Id = sale.Id,
                 InvoiceNumber = sale.InvoiceNumber,
@@ -312,8 +352,6 @@ namespace InventoryAPI.Services
                     Total = d.TotalRow
                 }).ToList()
             };
-
-            return new OkObjectResult(response);
         }
 
         private CartResponseDto BuildCartResponse(List<CartItem> items)
@@ -342,7 +380,9 @@ namespace InventoryAPI.Services
                 ProductImage = item.Product?.ImageUrl,
                 UnitPrice = price,
                 Quantity = item.Quantity,
-                Subtotal = price * item.Quantity
+                Subtotal = price * item.Quantity,
+                IsAvailable = item.Product?.IsActive ?? false,
+                Stock = item.Product?.Stock ?? 0
             };
         }
     }

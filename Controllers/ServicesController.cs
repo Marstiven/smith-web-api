@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
+using InventoryAPI.Common;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
 
@@ -37,52 +38,34 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<ServiceResponseDto>> GetService(int id)
+        public async Task<ActionResult<ApiResponseDto<ServiceResponseDto>>> GetService(int id)
         {
-            var service = await _service.GetService(id);
-            if (service == null)
-                return NotFound();
-            return service;
+            return await _service.GetService(id);
         }
         [HttpPut("{id}")]
         public async Task<IActionResult> PutService(int id, UpdateServiceDto serviceDto)
         {
-            var result = await _service.PutService(id, serviceDto);
-            if (result is NotFoundResult)
-            {
-                return NotFound();
-            }
-            return NoContent();
+            return await _service.PutService(id, serviceDto);
         }
         [HttpPost]
-        public async Task<ActionResult<ServiceResponseDto>> PostService(CreateServiceDto serviceDto)
+        public async Task<ActionResult<ApiResponseDto<ServiceResponseDto>>> PostService(CreateServiceDto serviceDto)
         {
             var result = await _service.PostService(serviceDto);
             if (result.Result is CreatedAtActionResult createdResult)
             {
                 return CreatedAtAction(nameof(GetService), createdResult.RouteValues, createdResult.Value);
             }
-            return BadRequest();
+            return result;
         }
         [HttpPatch("{id}/toggle")]
         public async Task<IActionResult> ToggleService(int id)
         {
-            var result = await _service.ToggleService(id);
-            if (result is NotFoundResult)
-            {
-                return NotFound();
-            }
-            return Ok(result);
+            return await _service.ToggleService(id);
         }
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteService(int id)
         {
-            var result = await _service.DeleteService(id);
-            if (result is NotFoundResult)
-            {
-                return NotFound();
-            }
-            return NoContent();
+            return await _service.DeleteService(id);
         }
 
         [HttpPost("import")]

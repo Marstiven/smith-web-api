@@ -30,6 +30,8 @@ namespace InventoryAPI.DTOs
         public decimal UnitPrice { get; set; }
         public int Quantity { get; set; }
         public decimal Subtotal { get; set; }
+        public bool IsAvailable { get; set; } = true;
+        public int Stock { get; set; } = 0;
     }
 
     public class CartResponseDto

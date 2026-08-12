@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
+using InventoryAPI.Common;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
-using System.Numerics;
 
 namespace InventoryAPI.Controllers
 {
@@ -22,11 +22,13 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("profile")]
-        public async Task<ActionResult> GetProfile()
+        public async Task<ActionResult<ApiResponseDto<UserResponseDto>>> GetProfile()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Token inv�lido o sin identificación." });
+                return Unauthorized(new ApiResponseDto<UserResponseDto>(
+                    Data: null, Success: false, Message: "Token inválido o sin identificación."
+                ));
 
             int userId = int.Parse(userIdClaim);
             var result = await _userService.GetProfile(userId);
@@ -34,11 +36,13 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpPut("profile")]
-        public async Task<ActionResult> UpdateProfile([FromBody] UpdateProfileDto dto)
+        public async Task<ActionResult<ApiResponseDto<UserResponseDto>>> UpdateProfile([FromBody] UpdateProfileDto dto)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Token inv�lido o sesi�n expirada." });
+                return Unauthorized(new ApiResponseDto<UserResponseDto>(
+                    Data: null, Success: false, Message: "Token inválido o sesión expirada."
+                ));
 
             int userId = int.Parse(userIdClaim);
             var result = await _userService.UpdateProfile(userId, dto);
@@ -46,11 +50,13 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("me")]
-        public async Task<ActionResult> IsAuthenticated()
+        public async Task<ActionResult<ApiResponseDto<object>>> IsAuthenticated()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Token inv�lido o sin identificación" });
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Token inválido o sin identificación"
+                ));
 
             int userId = int.Parse(userIdClaim);
             var result = await _userService.IsAuthenticated(userId);
@@ -74,13 +80,15 @@ namespace InventoryAPI.Controllers
 
         [HttpGet("admin")]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult> GetUserForAdmin()
+        public async Task<ActionResult<ApiResponseDto<object>>> GetUserForAdmin()
         {
             var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (string.IsNullOrEmpty(userIdString) || !int.TryParse(userIdString, out int userId))
             {
-                return Unauthorized("El usuario no está autenticado o el ID es inválido.");
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "El usuario no está autenticado o el ID es inválido."
+                ));
             }
 
             var result = await _userService.GetUserForAdmin(userId);
@@ -89,9 +97,13 @@ namespace InventoryAPI.Controllers
 
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult> PostUser([FromBody] CreateUserAdminDto userDto)
+        public async Task<ActionResult<ApiResponseDto<object>>> PostUser([FromBody] CreateUserAdminDto userDto)
         {
             var result = await _userService.PostUser(userDto);
+            if (result.Result is CreatedAtActionResult createdResult)
+            {
+                return CreatedAtAction(nameof(GetUserForAdmin), createdResult.RouteValues, createdResult.Value);
+            }
             return result;
         }
 

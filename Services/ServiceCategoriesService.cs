@@ -1,3 +1,4 @@
+using InventoryAPI.Common;
 using InventoryAPI.Data;
 using InventoryAPI.Models;
 using InventoryAPI.DTOs;
@@ -34,7 +35,7 @@ namespace InventoryAPI.Services
             return categories;
         }
 
-        public async Task<ServiceCategoryResponseDto> GetServiceCategory(int id)
+        public async Task<ActionResult<ApiResponseDto<ServiceCategoryResponseDto>>> GetServiceCategory(int id)
         {
             _logger.LogDebug("Obteniendo categoría de servicio por ID: {CategoryId}", id);
             var category = await _context.ServicesCategories
@@ -49,11 +50,17 @@ namespace InventoryAPI.Services
                 .FirstOrDefaultAsync();
 
             if (category == null)
+            {
                 _logger.LogWarning("Categoría de servicio no encontrada - ID: {CategoryId}", id);
-            else
-                _logger.LogInformation("Categoría de servicio obtenida - ID: {CategoryId}, Name: {Name}", id, category.Name);
+                return new NotFoundObjectResult(new ApiResponseDto<ServiceCategoryResponseDto>(
+                    Data: null, Success: false, Message: "Categoría no encontrada."
+                ));
+            }
 
-            return category;
+            _logger.LogInformation("Categoría de servicio obtenida - ID: {CategoryId}, Name: {Name}", id, category.Name);
+            return new OkObjectResult(new ApiResponseDto<ServiceCategoryResponseDto>(
+                Data: category, Message: ""
+            ));
         }
 
         public async Task<IActionResult> PutServiceCategory(int id, UpdateServiceCategoryDto serviceCategoryDto)
@@ -64,7 +71,9 @@ namespace InventoryAPI.Services
             if (category == null)
             {
                 _logger.LogWarning("Categoría de servicio no encontrada - ID: {CategoryId}", id);
-                return new NotFoundResult();
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Categoría no encontrada."
+                ));
             }
 
             if (!string.IsNullOrWhiteSpace(serviceCategoryDto.Name)) category.Name = serviceCategoryDto.Name;
@@ -80,16 +89,28 @@ namespace InventoryAPI.Services
                 if (!ServiceCategoryExists(id))
                 {
                     _logger.LogWarning("Conflicto de concurrencia - Categoría ya no existe - ID: {CategoryId}", id);
-                    return new NotFoundResult();
+                    return new NotFoundObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "Categoría no encontrada."
+                    ));
                 }
                 _logger.LogError("Error de concurrencia actualizando categoría - ID: {CategoryId}", id);
                 throw;
             }
 
-            return new NoContentResult();
+            var response = new ServiceCategoryResponseDto
+            {
+                Id_category = category.Id_category,
+                Name = category.Name,
+                Description = category.Description,
+                ServicesCount = _context.Services.Count(s => s.ServiceCategoryId == category.Id_category)
+            };
+
+            return new OkObjectResult(new ApiResponseDto<ServiceCategoryResponseDto>(
+                Data: response, Message: "Categoría actualizada exitosamente."
+            ));
         }
 
-        public async Task<ActionResult<ServiceCategoryResponseDto>> PostServiceCategory(CreateServiceCategoryDto serviceCategoryDto)
+        public async Task<ActionResult<ApiResponseDto<ServiceCategoryResponseDto>>> PostServiceCategory(CreateServiceCategoryDto serviceCategoryDto)
         {
             _logger.LogInformation("Creando categoría de servicio - Name: {Name}", serviceCategoryDto.Name);
 
@@ -112,7 +133,11 @@ namespace InventoryAPI.Services
                 ServicesCount = 0
             };
 
-            return new CreatedAtActionResult("GetServiceCategory", "ServiceCategories", new { id = category.Id_category }, response);
+            return new CreatedAtActionResult(
+                "GetServiceCategory", "ServiceCategories",
+                new { id = category.Id_category },
+                new ApiResponseDto<ServiceCategoryResponseDto>(Data: response, Message: "Categoría creada exitosamente.")
+            );
         }
 
         public async Task<IActionResult> DeleteServiceCategory(int id)
@@ -123,14 +148,18 @@ namespace InventoryAPI.Services
             if (serviceCategory == null)
             {
                 _logger.LogWarning("Intento de eliminar categoría inexistente - ID: {CategoryId}", id);
-                return new NotFoundResult();
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Categoría no encontrada."
+                ));
             }
 
-            _logger.LogInformation("Categoría de servicio eliminada - ID: {CategoryId}, Name: {Name}", id, serviceCategory.Name);
             _context.ServicesCategories.Remove(serviceCategory);
             await _context.SaveChangesAsync();
 
-            return new NoContentResult();
+            _logger.LogInformation("Categoría de servicio eliminada - ID: {CategoryId}, Name: {Name}", id, serviceCategory.Name);
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Categoría eliminada exitosamente."
+            ));
         }
 
         public bool ServiceCategoryExists(int id)

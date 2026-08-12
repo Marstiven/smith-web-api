@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using InventoryAPI.Common;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
 
@@ -25,7 +26,9 @@ namespace InventoryAPI.Controllers
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Sesi�n inv�lida." });
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
             
             int userId = int.Parse(userIdClaim);
             bool isAdmin = User.IsInRole("Admin");
@@ -35,9 +38,16 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("full-days")]
-        public async Task<ActionResult<Dictionary<string, List<string>>>> GetDayFull()
+        public async Task<ActionResult<ApiResponseDto<object>>> GetDayFull([FromQuery] int? employeeId = null)
         {
-            var result = await _bookingService.GetDayFull();
+            var result = await _bookingService.GetDayFull(employeeId);
+            return result;
+        }
+
+        [HttpGet("hours-by-day")]
+        public async Task<ActionResult<ApiResponseDto<object>>> GetHoursByDay([FromQuery] string date, [FromQuery] int? employeeId = null)
+        {
+            var result = await _bookingService.GetHoursbyDay(date, employeeId);
             return result;
         }
 
@@ -51,11 +61,22 @@ namespace InventoryAPI.Controllers
             return result;
         }
 
+        [HttpGet("customer/{customerId}")]
+        [Authorize(Roles = "Technician,Admin")]
+        public async Task<ActionResult<object>> GetCustomerBookings(int customerId, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        {
+            var result = await _bookingService.GetCustomerBookings(customerId, page, pageSize);
+            return result;
+        }
+
         [HttpPost]
-        public async Task<ActionResult<BookingResponseDto>> PostBooking([FromBody] CreateBookingDto bookingDto)
+        public async Task<ActionResult<ApiResponseDto<BookingResponseDto>>> PostBooking([FromBody] CreateBookingDto bookingDto)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim)) return Unauthorized();
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new ApiResponseDto<BookingResponseDto>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
             
             int userId = int.Parse(userIdClaim);
 
@@ -64,10 +85,13 @@ namespace InventoryAPI.Controllers
         }
 
         [HttpGet("{id:int}")]
-        public async Task<ActionResult<BookingResponseDto>> GetBooking(int id)
+        public async Task<ActionResult<ApiResponseDto<BookingResponseDto>>> GetBooking(int id)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim)) return Unauthorized();
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new ApiResponseDto<BookingResponseDto>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
             
             int userId = int.Parse(userIdClaim);
             bool isAdmin = User.IsInRole("Admin");
@@ -76,16 +100,40 @@ namespace InventoryAPI.Controllers
             return result;
         }
 
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteBooking(int id)
+        [HttpGet("technicians")]
+        public async Task<ActionResult<ApiResponseDto<object>>> GetTechnicians()
+        {
+            var result = await _bookingService.GetTechnicians();
+            return result;
+        }
+
+        [HttpPatch("{id}/cancel")]
+        public async Task<IActionResult> CancelBooking(int id, [FromBody] CancelBookingDto cancelDto)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim)) return Unauthorized();
-            
-            int userId = int.Parse(userIdClaim);
-            bool isAdmin = User.IsInRole("Admin");
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
 
-            var result = await _bookingService.DeleteBooking(id, userId, isAdmin);
+            int userId = int.Parse(userIdClaim);
+            bool isTechOrAdmin = User.IsInRole("Technician") || User.IsInRole("Admin");
+
+            var result = await _bookingService.CancelBooking(id, userId, isTechOrAdmin, cancelDto);
+            return result;
+        }
+
+        [HttpPatch("{id}/confirm")]
+        public async Task<IActionResult> ConfirmBooking(int id)
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
+
+            int userId = int.Parse(userIdClaim);
+            var result = await _bookingService.ConfirmBooking(id, userId);
             return result;
         }
     }

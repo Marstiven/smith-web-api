@@ -1,3 +1,4 @@
+using InventoryAPI.Common;
 using InventoryAPI.Models;
 using InventoryAPI.DTOs;
 using Microsoft.AspNetCore.Mvc;
@@ -15,9 +16,9 @@ namespace InventoryAPI.Services
             decimal? maxPrice,
             string? sortBy,
             string? sortOrder);
-        Task<ActionResult<ProductResponseDto>> GetProduct(int id);
+        Task<ActionResult<ApiResponseDto<ProductResponseDto>>> GetProduct(int id);
         Task<IActionResult> PutProduct(int id, UpdateProductDto productDto);
-        Task<ActionResult<ProductResponseDto>> PostProduct(CreateProductDto productDto, int userId);
+        Task<ActionResult<ApiResponseDto<ProductResponseDto>>> PostProduct(CreateProductDto productDto, int userId);
         Task<IActionResult> DeleteProduct(int id);
         Task<IActionResult> ToggleProduct(int id);
         Task<IActionResult> AdjustStock(int id, AdjustStockDto dto, int userId);

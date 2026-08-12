@@ -2,8 +2,10 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
+using InventoryAPI.Common;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
+
 namespace InventoryAPI.Controllers
 {
     [EnableRateLimiting("api_policy")]
@@ -13,10 +15,12 @@ namespace InventoryAPI.Controllers
     public class SalesController : ControllerBase
     {
         private readonly ISaleService _saleService;
+
         public SalesController(ISaleService saleService)
         {
             _saleService = saleService;
         }
+
         [HttpGet]
         public async Task<ActionResult<object>> GetSales(
             [FromQuery] int page = 1,
@@ -31,60 +35,59 @@ namespace InventoryAPI.Controllers
             var result = await _saleService.GetSales(page, pageSize, search, status, dateFrom, dateTo, sortBy, sortOrder);
             return result;
         }
+
         [HttpGet("report")]
-        public async Task<ActionResult<object>> GetSalesReport(
+        public async Task<ActionResult<ApiResponseDto<object>>> GetSalesReport(
             [FromQuery] DateTime? dateFrom = null,
             [FromQuery] DateTime? dateTo = null)
         {
             var result = await _saleService.GetSalesReport(dateFrom, dateTo);
             return result;
         }
+
         [HttpGet("{id}")]
-        public async Task<ActionResult<SaleResponseDto>> GetSale(int id)
+        public async Task<ActionResult<ApiResponseDto<SaleResponseDto>>> GetSale(int id)
         {
             var result = await _saleService.GetSale(id);
             return result;
         }
+
         [HttpPost]
-        public async Task<ActionResult<SaleResponseDto>> PostSale([FromBody] CreateSaleDto saleDto)
+        public async Task<ActionResult<ApiResponseDto<SaleResponseDto>>> PostSale([FromBody] CreateSaleDto saleDto)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Sesión inválida." });
+                return Unauthorized(new ApiResponseDto<SaleResponseDto>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
 
             int cashierId = int.Parse(userIdClaim);
             var result = await _saleService.PostSale(saleDto, cashierId);
             return result;
         }
+
         [HttpPut("{id}")]
         public async Task<IActionResult> PutSale(int id, [FromBody] UpdateSaleDto saleDto)
         {
             var result = await _saleService.PutSale(id, saleDto);
             return result;
         }
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteSale(int id)
-        {
-            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Sesión inválida." });
 
-            int userId = int.Parse(userIdClaim);
-            var result = await _saleService.DeleteSale(id, userId);
-            return result;
-        }
         [HttpPatch("{id}/status")]
         public async Task<IActionResult> UpdateSaleStatus(int id, [FromBody] UpdateSaleStatusDto dto)
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim))
-                return Unauthorized(new { message = "Sesión inválida." });
+                return Unauthorized(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Sesión inválida."
+                ));
 
             int userId = int.Parse(userIdClaim);
             var result = await _saleService.UpdateSaleStatus(id, dto.Status, userId);
             return result;
         }
     }
+
     public class UpdateSaleStatusDto
     {
         public string Status { get; set; } = string.Empty;

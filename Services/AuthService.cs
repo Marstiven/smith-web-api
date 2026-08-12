@@ -1,3 +1,4 @@
+using InventoryAPI.Common;
 using InventoryAPI.Data;
 using InventoryAPI.Models;
 using InventoryAPI.DTOs;
@@ -24,20 +25,24 @@ namespace InventoryAPI.Services
             _logger = logger;
         }
 
-        public async Task<ActionResult> Register(CreateUserDto data)
+        public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> Register(CreateUserDto data)
         {
             _logger.LogInformation("Registrando usuario - Username: {Username}, Email: {Email}", data.Username, data.Email);
 
             if (await _context.Users.AnyAsync(u => u.Username == data.Username))
             {
                 _logger.LogWarning("Intento de registro con username duplicado - Username: {Username}", data.Username);
-                return new BadRequestObjectResult(new { message = "El nombre de usuario ya est� en uso." });
+                return new BadRequestObjectResult(new ApiResponseDto<AuthResponseDto>(
+                    Data: null, Success: false, Message: "El nombre de usuario ya está en uso."
+                ));
             }
 
             if (await _context.Users.AnyAsync(u => u.Email == data.Email))
             {
                 _logger.LogWarning("Intento de registro con email duplicado - Email: {Email}", data.Email);
-                return new BadRequestObjectResult(new { message = "El correo electr�nico ya est� registrado." });
+                return new BadRequestObjectResult(new ApiResponseDto<AuthResponseDto>(
+                    Data: null, Success: false, Message: "El correo electrónico ya está registrado."
+                ));
             }
 
             User user = new User
@@ -48,7 +53,7 @@ namespace InventoryAPI.Services
                 Name = data.Name,
                 Username = data.Username,
                 Telefono = data.Telefono,
-                RoleId = 3  // Customer por defecto
+                RoleId = 3
             };
 
             user.CreatePasswordHash(data.Password);
@@ -59,12 +64,14 @@ namespace InventoryAPI.Services
             string token = GenerateToken(user.Id, user.Username, "Customer");
 
             _logger.LogInformation("Usuario registrado exitosamente - ID: {UserId}, Username: {Username}", user.Id, user.Username);
-            return new OkObjectResult(new { message = "Usuario registrado exitosamente.", token });
+            return new OkObjectResult(new ApiResponseDto<AuthResponseDto>(
+                Data: new AuthResponseDto { Token = token }, Message: "Usuario registrado exitosamente."
+            ));
         }
 
-        public async Task<ActionResult> Login(LoginDto request)
+        public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> Login(LoginDto request)
         {
-                _logger.LogInformation("Intento de login - Username: {Username}", request.Username);
+            _logger.LogInformation("Intento de login - Username: {Username}", request.Username);
 
             var user = await _context.Users
                 .Include(u => u.Role)
@@ -73,31 +80,41 @@ namespace InventoryAPI.Services
             if (user == null)
             {
                 _logger.LogWarning("Login fallido - Usuario no encontrado: {Username}", request.Username);
-                return new UnauthorizedObjectResult(new { message = "Usuario no encontrado." });
+                return new UnauthorizedObjectResult(new ApiResponseDto<AuthResponseDto>(
+                    Data: null, Success: false, Message: "Usuario no encontrado."
+                ));
             }
 
             if (!VerifyPasswordHash(request.Password, user.PasswordHash, user.PasswordSalt))
             {
                 _logger.LogWarning("Login fallido - Contraseña incorrecta para: {Username}", request.Username);
-                return new UnauthorizedObjectResult(new { message = "Contrase�a incorrecta." });
+                return new UnauthorizedObjectResult(new ApiResponseDto<AuthResponseDto>(
+                    Data: null, Success: false, Message: "Contraseña incorrecta."
+                ));
             }
 
             if (user.Status == "Inactive")
             {
                 _logger.LogWarning("Login fallido - Usuario inactivo: {Username}", request.Username);
-                return new ConflictObjectResult(new { message = "Usuario Inactivo!, contacta un Administrador" });
+                return new ConflictObjectResult(new ApiResponseDto<AuthResponseDto>(
+                    Data: null, Success: false, Message: "Usuario Inactivo!, contacta un Administrador"
+                ));
             }
 
             string token = GenerateToken(user.Id, user.Username, user.Role?.Name ?? "Customer");
 
             _logger.LogInformation("Login exitoso - UserId: {UserId}, Username: {Username}, Role: {Role}", user.Id, user.Username, user.Role?.Name);
-            return new OkObjectResult(new { message = "Login correcto.", token });
+            return new OkObjectResult(new ApiResponseDto<AuthResponseDto>(
+                Data: new AuthResponseDto { Token = token }, Message: "Login correcto."
+            ));
         }
 
         public Task<IActionResult> Logout()
         {
             _logger.LogDebug("Logout solicitado");
-            return Task.FromResult<IActionResult>(new OkObjectResult(new { message = "Sesi�n cerrada correctamente." }));
+            return Task.FromResult<IActionResult>(new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Sesión cerrada correctamente."
+            )));
         }
 
         public string GenerateToken(int userId, string username, string roleName)

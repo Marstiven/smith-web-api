@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using InventoryAPI.Common;
 using InventoryAPI.Data;
 using InventoryAPI.Models;
 using InventoryAPI.DTOs;
@@ -85,7 +82,8 @@ namespace InventoryAPI.Services
             _logger.LogInformation("Ventas obtenidas - Count: {Count}, Total: {Total}", sales.Count, total);
             return new OkObjectResult(new { items = sales, total });
         }
-        public async Task<ActionResult<SaleResponseDto>> GetSale(int id)
+
+        public async Task<ActionResult<ApiResponseDto<SaleResponseDto>>> GetSale(int id)
         {
             _logger.LogDebug("Obteniendo venta por ID: {SaleId}", id);
            
@@ -102,9 +100,261 @@ namespace InventoryAPI.Services
             if (sale == null)
             {
                 _logger.LogWarning("Venta no encontrada - ID: {SaleId}", id);
-                return new NotFoundObjectResult(new { message = "La venta no existe." });
+                return new NotFoundObjectResult(new ApiResponseDto<SaleResponseDto>(
+                    Data: null, Success: false, Message: "La venta no existe."
+                ));
             }
-            var response = new SaleResponseDto
+
+            _logger.LogInformation("Venta obtenida - ID: {SaleId}", id);
+            return new OkObjectResult(new ApiResponseDto<SaleResponseDto>(
+                Data: BuildSaleResponseDto(sale), Message: ""
+            ));
+        }
+
+        public async Task<ActionResult<ApiResponseDto<SaleResponseDto>>> PostSale(CreateSaleDto saleDto, int cashierId)
+        {
+            _logger.LogInformation("Creando venta - DetailsCount: {Count}", saleDto.Details.Count);
+
+            if (saleDto.Details == null || !saleDto.Details.Any())
+            {
+                return new BadRequestObjectResult(new ApiResponseDto<SaleResponseDto>(
+                    Data: null, Success: false, Message: "Al menos un detalle es obligatorio."
+                ));
+            }
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var sale = new Sale
+                {
+                    InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMddHHmmss}-{new Random().Next(1000, 9999)}",
+                    CashierId = cashierId,
+                    CustomerId = saleDto.CustomerId,
+                    PaymentMethod = saleDto.PaymentMethod,
+                    SaleChannel = saleDto.SaleChannel,
+                    DeliveryStatus = "Pending",
+                    ShippingAddress = saleDto.ShippingAddress,
+                    ShippingCity = saleDto.ShippingCity,
+                    TrackingNumber = saleDto.TrackingNumber,
+                    Discount = 0,
+                    CreatedAt = DateTime.UtcNow,
+                    SaleDetails = new List<SaleDetail>()
+                };
+
+                var stockItems = new List<(int ProductId, int Quantity)>();
+
+                decimal subTotal = 0;
+                foreach (var detailDto in saleDto.Details)
+                {
+                    var detail = new SaleDetail
+                    {
+                        Quantity = detailDto.Quantity,
+                        UnitPriceSnapshot = detailDto.UnitPrice,
+                        TotalRow = detailDto.UnitPrice * detailDto.Quantity
+                    };
+
+                    if (detailDto.ProductId > 0)
+                    {
+                        detail.ProductId = detailDto.ProductId;
+                        var product = await _context.Products.FindAsync(detailDto.ProductId);
+                        if (product == null)
+                            return new BadRequestObjectResult(new ApiResponseDto<SaleResponseDto>(
+                                Data: null, Success: false, Message: $"Producto ID {detailDto.ProductId} no encontrado"
+                            ));
+                        if (product.Stock < detailDto.Quantity)
+                            return new BadRequestObjectResult(new ApiResponseDto<SaleResponseDto>(
+                                Data: null, Success: false, Message: $"Stock insuficiente para {product.Name}"
+                            ));
+                        detail.ItemNameSnapshot = product.Name;
+                        stockItems.Add((product.Id, detailDto.Quantity));
+                    }
+
+                    subTotal += detail.TotalRow;
+                    sale.SaleDetails.Add(detail);
+                }
+
+                sale.SubTotal = subTotal;
+                sale.TotalPayable = subTotal - sale.Discount;
+
+                _context.Sales.Add(sale);
+                await _context.SaveChangesAsync();
+
+                foreach (var (productId, quantity) in stockItems)
+                {
+                    await _stockService.RemoveStockAsync(productId, quantity, "Sale", "Sale", sale.Id, cashierId);
+                }
+
+                await transaction.CommitAsync();
+
+                await _context.Entry(sale).Reference(s => s.Customer).LoadAsync();
+                await _context.Entry(sale).Reference(s => s.Cashier).LoadAsync();
+                await _context.Entry(sale).Collection(s => s.SaleDetails).LoadAsync();
+                foreach (var detail in sale.SaleDetails)
+                {
+                    await _context.Entry(detail).Reference(d => d.Product).LoadAsync();
+                    await _context.Entry(detail).Reference(d => d.Service).LoadAsync();
+                }
+
+                return new OkObjectResult(new ApiResponseDto<SaleResponseDto>(
+                    Data: BuildSaleResponseDto(sale), Message: "Venta creada exitosamente."
+                ));
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<IActionResult> PutSale(int id, UpdateSaleDto saleDto)
+        {
+            var sale = await _context.Sales.FindAsync(id);
+            if (sale == null)
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "La venta no existe."
+                ));
+
+            if (!string.IsNullOrWhiteSpace(saleDto.PaymentMethod)) sale.PaymentMethod = saleDto.PaymentMethod;
+            if (!string.IsNullOrWhiteSpace(saleDto.Status)) sale.Status = saleDto.Status;
+            if (!string.IsNullOrWhiteSpace(saleDto.DeliveryStatus)) sale.DeliveryStatus = saleDto.DeliveryStatus;
+            if (saleDto.ShippingAddress != null) sale.ShippingAddress = saleDto.ShippingAddress;
+            if (saleDto.ShippingCity != null) sale.ShippingCity = saleDto.ShippingCity;
+            if (saleDto.TrackingNumber != null) sale.TrackingNumber = saleDto.TrackingNumber;
+            if (saleDto.Discount.HasValue) sale.Discount = saleDto.Discount.Value;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+                _logger.LogInformation("Venta actualizada - ID: {SaleId}", id);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!SaleExists(id))
+                    return new NotFoundObjectResult(new ApiResponseDto<object>(
+                        Data: null, Success: false, Message: "La venta ya no existe."
+                    ));
+                throw;
+            }
+
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: "Venta actualizada exitosamente."
+            ));
+        }
+
+        public async Task<IActionResult> UpdateSaleStatus(int id, string status, int userId)
+        {
+            _logger.LogInformation("Actualizando estado de venta - ID: {SaleId}, NewStatus: {Status}", id, status);
+
+            var validStatuses = new[] { "Pending", "Completed", "Cancelled" };
+            if (!validStatuses.Contains(status))
+            {
+                _logger.LogWarning("Estado inválido - ID: {SaleId}, Status: {Status}", id, status);
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "Estado inválido. Valores permitidos: Pending, Completed, Cancelled"
+                ));
+            }
+
+            var sale = await _context.Sales
+                .Include(s => s.SaleDetails)
+                .FirstOrDefaultAsync(s => s.Id == id);
+
+            if (sale == null)
+            {
+                _logger.LogWarning("Venta no encontrada - ID: {SaleId}", id);
+                return new NotFoundObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "La venta no existe."
+                ));
+            }
+
+            if (sale.Status == "Cancelled")
+            {
+                _logger.LogWarning("Venta ya cancelada - ID: {SaleId}", id);
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "La venta ya está cancelada, no se puede modificar."
+                ));
+            }
+
+            if (sale.Status == status)
+            {
+                _logger.LogWarning("Mismo estado - ID: {SaleId}, Status: {Status}", id, status);
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: "La venta ya tiene ese estado."
+                ));
+            }
+
+            var previousStatus = sale.Status;
+            sale.Status = status;
+            sale.lastUpdated = DateTime.UtcNow;
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                if (previousStatus == "Completed" && status == "Cancelled")
+                {
+                    foreach (var detail in sale.SaleDetails)
+                    {
+                        if (detail.ProductId.HasValue)
+                        {
+                            await _stockService.AddStockAsync(detail.ProductId.Value, detail.Quantity, "SaleCancelled", "Sale", sale.Id, userId);
+                        }
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch (InvalidOperationException ex)
+            {
+                await transaction.RollbackAsync();
+                return new BadRequestObjectResult(new ApiResponseDto<object>(
+                    Data: null, Success: false, Message: ex.Message
+                ));
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+
+            _logger.LogInformation("Estado de venta actualizado - ID: {SaleId}, Previous: {Previous}, New: {New}", id, previousStatus, status);
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: null, Message: $"Estado actualizado a {status}"
+            ));
+        }
+
+        public async Task<ActionResult<ApiResponseDto<object>>> GetSalesReport(DateTime? dateFrom, DateTime? dateTo)
+        {
+            _logger.LogDebug("Generando reporte de ventas - DateFrom: {DateFrom}, DateTo: {DateTo}", dateFrom, dateTo);
+
+            var query = _context.Sales.AsNoTracking().AsQueryable();
+            
+            if (dateFrom.HasValue)
+                query = query.Where(s => s.CreatedAt >= dateFrom.Value);
+            
+            if (dateTo.HasValue)
+                query = query.Where(s => s.CreatedAt <= dateTo.Value);
+            
+            var totalSales = await query.CountAsync();
+            var totalRevenue = await query.Where(s => s.Status == "Completed").SumAsync(s => s.TotalPayable);
+            var totalDiscount = await query.Where(s => s.Status == "Completed").SumAsync(s => s.Discount);
+            var byStatus = await query.GroupBy(s => s.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync();
+            var byChannel = await query.GroupBy(s => s.SaleChannel).Select(g => new { Channel = g.Key, Count = g.Count() }).ToListAsync();
+            var byPaymentMethod = await query.GroupBy(s => s.PaymentMethod).Select(g => new { Method = g.Key, Count = g.Count() }).ToListAsync();
+            
+            _logger.LogInformation("Reporte de ventas generado - TotalSales: {TotalSales}, TotalRevenue: {TotalRevenue}", totalSales, totalRevenue);
+            return new OkObjectResult(new ApiResponseDto<object>(
+                Data: new { totalSales, totalRevenue, totalDiscount, byStatus, byChannel, byPaymentMethod }, Message: ""
+            ));
+        }
+
+        public bool SaleExists(int id)
+        {
+            return _context.Sales.Any(e => e.Id == id);
+        }
+
+        private SaleResponseDto BuildSaleResponseDto(Sale sale)
+        {
+            return new SaleResponseDto
             {
                 Id = sale.Id,
                 InvoiceNumber = sale.InvoiceNumber,
@@ -149,240 +399,6 @@ namespace InventoryAPI.Services
                     Total = d.TotalRow
                 }).ToList()
             };
-            _logger.LogInformation("Venta obtenida - ID: {SaleId}", id);
-            return new OkObjectResult(response);
-        }
-        public async Task<ActionResult<SaleResponseDto>> PostSale(CreateSaleDto saleDto, int cashierId)
-        {
-            _logger.LogInformation("Creando venta - DetailsCount: {Count}", saleDto.Details.Count);
-            if (saleDto.Details == null || !saleDto.Details.Any())
-            {
-                return new BadRequestObjectResult(new { message = "Al menos un detalle es obligatorio." });
-            }
-            using var transaction = await _context.Database.BeginTransactionAsync();
-            try
-            {
-                var sale = new Sale
-                {
-                    InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMddHHmmss}-{new Random().Next(1000, 9999)}",
-                    CashierId = cashierId,
-                    CustomerId = saleDto.CustomerId,
-                    PaymentMethod = saleDto.PaymentMethod,
-                    SaleChannel = saleDto.SaleChannel,
-                    DeliveryStatus = "Pending",
-                    ShippingAddress = saleDto.ShippingAddress,
-                    ShippingCity = saleDto.ShippingCity,
-                    TrackingNumber = saleDto.TrackingNumber,
-                    Discount = 0,
-                    CreatedAt = DateTime.UtcNow,
-                    SaleDetails = new List<SaleDetail>()
-                };
-
-                var stockItems = new List<(int ProductId, int Quantity)>();
-
-                decimal subTotal = 0;
-                foreach (var detailDto in saleDto.Details)
-                {
-                    var detail = new SaleDetail
-                    {
-                        Quantity = detailDto.Quantity,
-                        UnitPriceSnapshot = detailDto.UnitPrice,
-                        TotalRow = detailDto.UnitPrice * detailDto.Quantity
-                    };
-                    if (detailDto.ProductId > 0)
-                    {
-                        detail.ProductId = detailDto.ProductId;
-                        var product = await _context.Products.FindAsync(detailDto.ProductId);
-                        if (product == null)
-                            return new BadRequestObjectResult(new { message = $"Producto ID {detailDto.ProductId} no encontrado" });
-                        if (product.Stock < detailDto.Quantity)
-                            return new BadRequestObjectResult(new { message = $"Stock insuficiente para {product.Name}" });
-                        detail.ItemNameSnapshot = product.Name;
-                        stockItems.Add((product.Id, detailDto.Quantity));
-                    }
-                    subTotal += detail.TotalRow;
-                    sale.SaleDetails.Add(detail);
-                }
-                sale.SubTotal = subTotal;
-                sale.TotalPayable = subTotal - sale.Discount;
-                _context.Sales.Add(sale);
-                await _context.SaveChangesAsync();
-
-                foreach (var (productId, quantity) in stockItems)
-                {
-                    await _stockService.RemoveStockAsync(productId, quantity, "Sale", "Sale", sale.Id, cashierId);
-                }
-
-                await transaction.CommitAsync();
-                return await GetSale(sale.Id);
-            }
-            catch
-            {
-                await transaction.RollbackAsync();
-                throw;
-            }
-        }
-        public async Task<IActionResult> PutSale(int id, UpdateSaleDto saleDto)
-        {
-            var sale = await _context.Sales.FindAsync(id);
-            if (sale == null)
-                return new NotFoundObjectResult(new { message = "La venta no existe." });
-            if (!string.IsNullOrWhiteSpace(saleDto.PaymentMethod)) sale.PaymentMethod = saleDto.PaymentMethod;
-            if (!string.IsNullOrWhiteSpace(saleDto.Status)) sale.Status = saleDto.Status;
-            if (!string.IsNullOrWhiteSpace(saleDto.DeliveryStatus)) sale.DeliveryStatus = saleDto.DeliveryStatus;
-            if (saleDto.ShippingAddress != null) sale.ShippingAddress = saleDto.ShippingAddress;
-            if (saleDto.ShippingCity != null) sale.ShippingCity = saleDto.ShippingCity;
-            if (saleDto.TrackingNumber != null) sale.TrackingNumber = saleDto.TrackingNumber;
-            if (saleDto.Discount.HasValue) sale.Discount = saleDto.Discount.Value;
-            try
-            {
-                await _context.SaveChangesAsync();
-                _logger.LogInformation("Venta actualizada - ID: {SaleId}", id);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!SaleExists(id))
-                    return new NotFoundObjectResult(new { message = "La venta ya no existe." });
-                throw;
-            }
-            return new NoContentResult();
-        }
-         public async Task<IActionResult> DeleteSale(int id, int userId)
-        {
-            _logger.LogInformation("Eliminando venta - ID: {SaleId}", id);
-            using var transaction = await _context.Database.BeginTransactionAsync();
-            try
-            {
-                var sale = await _context.Sales
-                    .Include(s => s.SaleDetails)
-                    .FirstOrDefaultAsync(s => s.Id == id);
-                
-                if (sale == null)
-                {
-                    _logger.LogWarning("Intento de eliminar venta inexistente - ID: {SaleId}", id);
-                    return new NotFoundObjectResult(new { message = "No se puede eliminar una venta inexistente." });
-                }
-                
-                if (sale.Status == "Completed")
-                {
-                    foreach (var detail in sale.SaleDetails)
-                    {
-                        if (detail.ProductId.HasValue)
-                        {
-                            await _stockService.AddStockAsync(detail.ProductId.Value, detail.Quantity, "SaleCancelled", "Sale", sale.Id, userId);
-                        }
-                    }
-                }
-                _context.Sales.Remove(sale);
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
-                return new NoContentResult();
-            }
-            catch
-            {
-                await transaction.RollbackAsync();
-                throw;
-            }
-        }
-
-        public async Task<IActionResult> UpdateSaleStatus(int id, string status, int userId)
-        {
-            _logger.LogInformation("Actualizando estado de venta - ID: {SaleId}, NewStatus: {Status}", id, status);
-            var validStatuses = new[] { "Pending", "Completed", "Cancelled", "Refunded" };
-            if (!validStatuses.Contains(status))
-            {
-                _logger.LogWarning("Estado inválido para venta - ID: {SaleId}, Status: {Status}", id, status);
-                return new BadRequestObjectResult(new { message = "Estado inválido. Valores permitidos: Pending, Completed, Cancelled, Refunded" });
-            }
-            
-            var sale = await _context.Sales
-                .Include(s => s.SaleDetails)
-                .FirstOrDefaultAsync(s => s.Id == id);
-            
-            if (sale == null)
-            {
-                _logger.LogWarning("Intento de actualizar estado de venta inexistente - ID: {SaleId}", id);
-                return new NotFoundObjectResult(new { message = "La venta no existe." });
-            }
-            
-            var previousStatus = sale.Status;
-            sale.Status = status;
-
-            using var transaction = await _context.Database.BeginTransactionAsync();
-            try
-            {
-                if (previousStatus == "Completed" && status == "Cancelled")
-                {
-                    foreach (var detail in sale.SaleDetails)
-                    {
-                        if (detail.ProductId.HasValue)
-                        {
-                            await _stockService.AddStockAsync(detail.ProductId.Value, detail.Quantity, "SaleCancelled", "Sale", sale.Id, userId);
-                        }
-                    }
-                }
-                else if (previousStatus == "Cancelled" && status == "Completed")
-                {
-                    foreach (var detail in sale.SaleDetails)
-                    {
-                        if (detail.ProductId.HasValue)
-                        {
-                            await _stockService.RemoveStockAsync(detail.ProductId.Value, detail.Quantity, "Sale", "Sale", sale.Id, userId);
-                        }
-                    }
-                }
-
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
-            }
-            catch (InvalidOperationException ex)
-            {
-                await transaction.RollbackAsync();
-                return new BadRequestObjectResult(new { message = ex.Message });
-            }
-            catch
-            {
-                await transaction.RollbackAsync();
-                throw;
-            }
-
-            _logger.LogInformation("Estado de venta actualizado - ID: {SaleId}, Previous: {Previous}, New: {New}", id, previousStatus, status);
-            return new OkObjectResult(new { message = $"Estado actualizado a {status}", sale });
-        }
-
-        public async Task<ActionResult<object>> GetSalesReport(DateTime? dateFrom, DateTime? dateTo)
-        {
-            _logger.LogDebug("Generando reporte de ventas - DateFrom: {DateFrom}, DateTo: {DateTo}", dateFrom, dateTo);
-            var query = _context.Sales.AsNoTracking().AsQueryable();
-            
-            if (dateFrom.HasValue)
-                query = query.Where(s => s.CreatedAt >= dateFrom.Value);
-            
-            if (dateTo.HasValue)
-                query = query.Where(s => s.CreatedAt <= dateTo.Value);
-            
-            var totalSales = await query.CountAsync();
-            var totalRevenue = await query.Where(s => s.Status == "Completed").SumAsync(s => s.TotalPayable);
-            var totalDiscount = await query.Where(s => s.Status == "Completed").SumAsync(s => s.Discount);
-            var byStatus = await query.GroupBy(s => s.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync();
-            var byChannel = await query.GroupBy(s => s.SaleChannel).Select(g => new { Channel = g.Key, Count = g.Count() }).ToListAsync();
-            var byPaymentMethod = await query.GroupBy(s => s.PaymentMethod).Select(g => new { Method = g.Key, Count = g.Count() }).ToListAsync();
-            
-            _logger.LogInformation("Reporte de ventas generado - TotalSales: {TotalSales}, TotalRevenue: {TotalRevenue}", totalSales, totalRevenue);
-            return new OkObjectResult(new
-            {
-                totalSales,
-                totalRevenue,
-                totalDiscount,
-                byStatus,
-                byChannel,
-                byPaymentMethod
-            });
-        }
-        
-        public bool SaleExists(int id)
-        {
-            return _context.Sales.Any(e => e.Id == id);
         }
     }
 }

@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using InventoryAPI.Data;
-using InventoryAPI.Models;
+using InventoryAPI.Common;
 using InventoryAPI.Services;
 using InventoryAPI.DTOs;
 
@@ -22,7 +19,6 @@ namespace InventoryAPI.Controllers
             _service = service;
         }
 
-        // GET: api/ServiceCategories
         [HttpGet]
         public async Task<ActionResult<IEnumerable<ServiceCategoryResponseDto>>> GetServicesCategories()
         {
@@ -30,49 +26,33 @@ namespace InventoryAPI.Controllers
             return Ok(categories);
         }
 
-        // GET: api/ServiceCategories/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<ServiceCategoryResponseDto>> GetServiceCategory(int id)
+        public async Task<ActionResult<ApiResponseDto<ServiceCategoryResponseDto>>> GetServiceCategory(int id)
         {
-            var serviceCategory = await _service.GetServiceCategory(id);
-
-            return serviceCategory;
+            return await _service.GetServiceCategory(id);
         }
 
-        // PUT: api/ServiceCategories/5
         [HttpPut("{id}")]
         public async Task<IActionResult> PutServiceCategory(int id, UpdateServiceCategoryDto serviceCategoryDto)
         {
-            var result = await _service.PutServiceCategory(id, serviceCategoryDto);
-            if (result is NotFoundResult)
-            {
-                return NotFound();
-            }
-            return NoContent();
+            return await _service.PutServiceCategory(id, serviceCategoryDto);
         }
 
-        // POST: api/ServiceCategories
         [HttpPost]
-        public async Task<ActionResult<ServiceCategoryResponseDto>> PostServiceCategory(CreateServiceCategoryDto serviceCategoryDto)
+        public async Task<ActionResult<ApiResponseDto<ServiceCategoryResponseDto>>> PostServiceCategory(CreateServiceCategoryDto serviceCategoryDto)
         {
             var result = await _service.PostServiceCategory(serviceCategoryDto);
             if (result.Result is CreatedAtActionResult createdResult)
             {
                 return CreatedAtAction(nameof(GetServiceCategory), createdResult.RouteValues, createdResult.Value);
             }
-            return BadRequest();
+            return result;
         }
 
-        // DELETE: api/ServiceCategories/5
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteServiceCategory(int id)
         {
-            var result = await _service.DeleteServiceCategory(id);
-            if (result is NotFoundResult)
-            {
-                return NotFound();
-            }
-            return NoContent();
+            return await _service.DeleteServiceCategory(id);
         }
     }
 }
